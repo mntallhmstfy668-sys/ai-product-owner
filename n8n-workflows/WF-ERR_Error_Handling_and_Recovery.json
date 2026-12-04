@@ -1,0 +1,234 @@
+{
+  "name": "WF-ERR_Error_Handling_and_Recovery",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## WF-ERR Error Handling and Recovery\nSet this workflow as the **Error Workflow** (Workflow settings) of WF-01 ... WF-08 and WF-AI Gateway.\nOn any unhandled failure it finds the project by the failing execution id (`run_id`), keeps the saved data, marks the project `ERROR` (remembering the stage it was in), stores a readable error record and an audit entry. The reviewer dashboard then offers 'Retry failed stage'.",
+        "height": 320,
+        "width": 1280,
+        "color": 4
+      },
+      "id": "e9cfbe6b-1dd1-47ff-8979-69f54395fbc6",
+      "name": "Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1056,
+        512
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "e6eaa1ea-7c4e-4cce-b6bf-46c84a5bceea",
+      "name": "Error Trigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        1056,
+        864
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "po_store"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "collection",
+              "keyValue": "project"
+            },
+            {
+              "keyName": "run_id",
+              "keyValue": "={{ String($json.execution.id) }}"
+            }
+          ]
+        },
+        "returnAll": true
+      },
+      "id": "59728a97-929a-4a60-baa5-5b7eb5adc1ee",
+      "name": "Find Project by Run ID",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1328,
+        864
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst nowIso = () => new Date().toISOString();\nconst rid = () => Math.random().toString(36).slice(2, 8);\nconst safeParse = (s, d) => { try { return s ? JSON.parse(s) : d; } catch (e) { return d; } };\nconst rec = (collection, project_id, key, data, status) => ({record_key: collection + ':' + project_id + (key ? ':' + key : ''), collection, project_id, status: status || '', run_id: String($execution.id), data: JSON.stringify(data)});\n\nconst e = $('Error Trigger').first().json;\nconst row = $input.first().json;\nconst p = row && row.data ? safeParse(row.data, null) : null;\nconst now = nowIso();\nconst msg = String((e.execution && e.execution.error && e.execution.error.message) || 'unknown error').slice(0, 400);\nconst info = {workflow: e.workflow && e.workflow.name, execution_id: e.execution && e.execution.id, failed_node: e.execution && e.execution.lastNodeExecuted, message: msg, at: now, project_found: !!p};\nconst pid = p ? p.project_id : 'unknown';\nconst out = [{json: rec('error', pid, String(Date.now()), info, 'error')},\n  {json: {record_key: 'audit:' + pid + ':' + Date.now() + ':' + rid(), collection: 'audit', project_id: pid, status: 'error', run_id: String($execution.id), data: JSON.stringify({step: 'error in ' + info.workflow + ' / ' + info.failed_node, event: 'error', outcome: 'failed', message: msg, ts: now})}}];\nif (p && p.status !== 'ERROR') {\n  const np = {...p, status_before_error: p.status, status: 'ERROR', status_message: 'A workflow error occurred in ' + info.workflow + ' (node: ' + info.failed_node + '): ' + msg + ' - saved data is preserved; use \"Retry failed stage\" on the dashboard.', updated_at: now};\n  out.push({json: rec('project', pid, '', np, 'ERROR')});\n}\nreturn out;\n"
+      },
+      "id": "be1622bb-346e-4417-8767-b2aae52acfd7",
+      "name": "Build Error Records",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1584,
+        864
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "upsert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "po_store"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "record_key",
+              "keyValue": "={{ $json.record_key }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "record_key": "={{ $json.record_key }}",
+            "collection": "={{ $json.collection }}",
+            "project_id": "={{ $json.project_id }}",
+            "status": "={{ $json.status }}",
+            "run_id": "={{ $json.run_id }}",
+            "data": "={{ $json.data }}"
+          },
+          "matchingColumns": [
+            "record_key"
+          ],
+          "schema": [
+            {
+              "id": "record_key",
+              "displayName": "record_key",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "collection",
+              "displayName": "collection",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "project_id",
+              "displayName": "project_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "run_id",
+              "displayName": "run_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "data",
+              "displayName": "data",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "bdf190a8-9bcb-4f3f-891b-f4b39e761098",
+      "name": "Save Error and Project State",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1840,
+        864
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Find Project by Run ID",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Project by Run ID": {
+      "main": [
+        [
+          {
+            "node": "Build Error Records",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Error Records": {
+      "main": [
+        [
+          {
+            "node": "Save Error and Project State",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "763121f6-c1d7-4810-b5c8-39ae98c65051",
+  "meta": {
+    "instanceId": "606e249e373dd9165dbb5c0d25c61517118a3861cf55e596dedff9a957f9a2d1"
+  },
+  "nodeGroups": [],
+  "id": "iZ0s0OJOS36lZiZu",
+  "tags": []
+}

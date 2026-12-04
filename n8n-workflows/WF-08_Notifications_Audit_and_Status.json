@@ -1,0 +1,1233 @@
+{
+  "name": "WF-08_Notifications_Audit_and_Status",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## WF-08 Notifications, Audit Log and Status Pages\n**`POST /webhook/po-event`** (internal): writes an audit record (project, run, step, outcome, time, short message - never the client brief) and sends a SHORT Slack message with a link. The Slack node is **disabled by default**: enable it, select your Slack credential and set `Config.slack_channel_id`. A Slack failure is logged separately and never changes project status.\n**`GET po-status?pid&t`** client status page. **`GET po-dashboard`** reviewer dashboard (Basic Auth). **`POST po-retry`** reviewer retry of a failed stage (Basic Auth).",
+        "height": 490,
+        "width": 1540,
+        "color": 4
+      },
+      "id": "21f77859-49f7-44e9-8961-00e328c76217",
+      "name": "Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2528,
+        144
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "po-event",
+        "options": {}
+      },
+      "id": "38517c19-eaa1-42ef-a58c-9cb8b0fdc109",
+      "name": "Webhook Event",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        2528,
+        496
+      ],
+      "webhookId": "2cc0501d-df62-5be7-96b4-e54019d5d875"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "6731b7d4-fb20-5f16-a412-303a4a4a53f3",
+              "name": "base_url",
+              "value": "http://localhost:5678",
+              "type": "string"
+            },
+            {
+              "id": "a72f86c0-ab60-5a95-add5-b19ef863f538",
+              "name": "slack_channel_id",
+              "value": "",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "2b54aa7a-275b-4521-8b34-55eb6635fbe5",
+      "name": "Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2800,
+        496
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "po_store"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "record_key",
+              "keyValue": "=project:{{ $('Webhook Event').first().json.body.project_id }}"
+            }
+          ]
+        },
+        "returnAll": true
+      },
+      "id": "253fcd21-2639-4c7b-9116-a972aa83961f",
+      "name": "Load Project",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        3056,
+        496
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst nowIso = () => new Date().toISOString();\nconst rid = () => Math.random().toString(36).slice(2, 8);\nconst safeParse = (s, d) => { try { return s ? JSON.parse(s) : d; } catch (e) { return d; } };\nconst rec = (collection, project_id, key, data, status) => ({record_key: collection + ':' + project_id + (key ? ':' + key : ''), collection, project_id, status: status || '', run_id: String($execution.id), data: JSON.stringify(data)});\n\nconst b = $('Webhook Event').first().json.body || {};\nconst p = safeParse($('Load Project').first().json.data, null);\nif (!p || !b.stage_token || p.stage_token !== b.stage_token) return [];\nconst events = ['clarification_needed', 'review_ready', 'approved', 'backlog_ready', 'published', 'publish_incomplete', 'error', 'blocked', 'rejected'];\nconst short = s => String(s || '').slice(0, 300);\nconst audit = {step: short(b.step), event: short(b.event), outcome: short(b.outcome), message: short(b.message), ts: nowIso(), workflow: 'WF-08', status_after: p.status};\nconst r = {record_key: 'audit:' + p.project_id + ':' + Date.now() + ':' + rid(), collection: 'audit', project_id: p.project_id, status: short(b.outcome), run_id: String($execution.id), data: JSON.stringify(audit)};\nconst text = '[AI Product Owner] ' + p.project_name + ' (' + p.project_id + '): ' + short(b.message) + (b.link ? ' - ' + short(b.link) : '');\nreturn [{json: {...r, notify: events.includes(b.event), slack_text: text, project_id: p.project_id}}];\n"
+      },
+      "id": "2bd04e5b-36a8-4e84-b890-80a94e62d932",
+      "name": "Verify and Build Audit Record",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3312,
+        496
+      ]
+    },
+    {
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "po_store"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "record_key": "={{ $json.record_key }}",
+            "collection": "={{ $json.collection }}",
+            "project_id": "={{ $json.project_id }}",
+            "status": "={{ $json.status }}",
+            "run_id": "={{ $json.run_id }}",
+            "data": "={{ $json.data }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "record_key",
+              "displayName": "record_key",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "collection",
+              "displayName": "collection",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "project_id",
+              "displayName": "project_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "run_id",
+              "displayName": "run_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "data",
+              "displayName": "data",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "eb218de6-dee7-4936-b877-e9491c190ddb",
+      "name": "Write Audit Record",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        3568,
+        496
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "ee7cb44c-4b56-5e49-8e6f-80a66cb29d03",
+              "leftValue": "={{ $('Verify and Build Audit Record').first().json.notify }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "d1b7f13f-da36-42a8-bf96-1a5c1ed638e7",
+      "name": "Send Notification?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3840,
+        496
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Config').first().json.slack_channel_id }}"
+        },
+        "text": "={{ $('Verify and Build Audit Record').first().json.slack_text }}",
+        "otherOptions": {}
+      },
+      "id": "e4076620-5c1a-4796-907f-24bd93687031",
+      "name": "Slack Notification (enable me)",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        4096,
+        496
+      ],
+      "webhookId": "1d76cec6-6b41-483d-b3c0-a3ed019ee564",
+      "disabled": true,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst nowIso = () => new Date().toISOString();\nconst rid = () => Math.random().toString(36).slice(2, 8);\nconst safeParse = (s, d) => { try { return s ? JSON.parse(s) : d; } catch (e) { return d; } };\nconst rec = (collection, project_id, key, data, status) => ({record_key: collection + ':' + project_id + (key ? ':' + key : ''), collection, project_id, status: status || '', run_id: String($execution.id), data: JSON.stringify(data)});\n\nconst v = $('Verify and Build Audit Record').first().json;\nconst e = $input.first().json;\nreturn [{json: {record_key: 'audit:' + v.project_id + ':' + Date.now() + ':' + rid(), collection: 'audit', project_id: v.project_id, status: 'notification_failed', run_id: String($execution.id),\n  data: JSON.stringify({step: 'slack notification', event: 'notification_failed', outcome: 'failed', message: 'Slack notification failed: ' + String((e.error && (e.error.message || e.error)) || 'unknown').slice(0, 200) + ' (project status unchanged; retry is separate).', ts: nowIso()})}}];\n"
+      },
+      "id": "24a359f6-7f19-4ba8-902b-7907095336f9",
+      "name": "Build Notification Failure Record",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4352,
+        656
+      ]
+    },
+    {
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "po_store"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "record_key": "={{ $json.record_key }}",
+            "collection": "={{ $json.collection }}",
+            "project_id": "={{ $json.project_id }}",
+            "status": "={{ $json.status }}",
+            "run_id": "={{ $json.run_id }}",
+            "data": "={{ $json.data }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "record_key",
+              "displayName": "record_key",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "collection",
+              "displayName": "collection",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "project_id",
+              "displayName": "project_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "run_id",
+              "displayName": "run_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "data",
+              "displayName": "data",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "612f301e-2acf-4d78-8bf0-47498209df23",
+      "name": "Write Notification Failure",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        4608,
+        656
+      ]
+    },
+    {
+      "parameters": {
+        "path": "po-status",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "a11eda51-98e8-4c9b-a1e7-061cd4693a6a",
+      "name": "Webhook Status Page",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        2528,
+        1008
+      ],
+      "webhookId": "e104e77d-99cc-51d2-98d2-9b38d50e8c1b"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "po_store"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "record_key",
+              "keyValue": "=project:{{ $('Webhook Status Page').first().json.query.pid }}"
+            }
+          ]
+        },
+        "returnAll": true
+      },
+      "id": "cdd07a97-afb1-4092-8854-d1ac10c062a3",
+      "name": "Load Project (status)",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2800,
+        1008
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "po_store"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "project_id",
+              "keyValue": "={{ $('Webhook Status Page').first().json.query.pid }}"
+            },
+            {
+              "keyName": "collection",
+              "keyValue": "audit"
+            }
+          ]
+        },
+        "returnAll": true
+      },
+      "id": "a64dee0a-e786-4541-9fe2-bd56e5246c45",
+      "name": "Load Audit (status)",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        3056,
+        1008
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "po_store"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "project_id",
+              "keyValue": "={{ $('Webhook Status Page').first().json.query.pid }}"
+            },
+            {
+              "keyName": "collection",
+              "keyValue": "jira"
+            }
+          ]
+        },
+        "returnAll": true
+      },
+      "id": "d5fbde4d-f32e-4e27-98d9-f00fe36b6388",
+      "name": "Load Jira Records (status)",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        3312,
+        1008
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst esc = s => String(s ?? '').replace(/[&<>\"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[c]));\nconst CSS = `body{font-family:Arial,Helvetica,sans-serif;background:#f4f6fa;margin:0;color:#1f2937}main{max-width:900px;margin:24px auto;background:#fff;padding:24px 32px;border-radius:10px;box-shadow:0 1px 4px rgba(0,0,0,.12)}h1{font-size:22px;color:#1f3864;margin-top:0}h2{font-size:17px;color:#1f3864;border-bottom:1px solid #e5e7eb;padding-bottom:4px}label{display:block;font-weight:bold;margin:14px 0 4px}input[type=text],textarea,select{width:100%;box-sizing:border-box;padding:8px;border:1px solid #cbd5e1;border-radius:6px;font-size:14px;font-family:inherit}textarea{min-height:130px}button,.btn{background:#1f3864;color:#fff;border:0;padding:10px 18px;border-radius:6px;font-size:14px;cursor:pointer;text-decoration:none;display:inline-block;margin:6px 6px 0 0}button.alt{background:#b45309}button.danger{background:#b91c1c}button.ok{background:#15803d}.muted{color:#6b7280;font-size:13px}.box{background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:10px 14px;margin:10px 0}.err{background:#fef2f2;border-color:#fecaca;color:#991b1b}.good{background:#f0fdf4;border-color:#bbf7d0;color:#166534}.warn{background:#fffbeb;border-color:#fde68a;color:#92400e}table{border-collapse:collapse;width:100%;font-size:13px}th,td{border:1px solid #e2e8f0;padding:6px 8px;text-align:left;vertical-align:top}th{background:#1f3864;color:#fff}pre{white-space:pre-wrap;background:#f8fafc;border:1px solid #e2e8f0;padding:10px;border-radius:6px;font-size:13px}.tag{display:inline-block;padding:2px 8px;border-radius:10px;background:#e0e7ff;color:#3730a3;font-size:12px}`;\nconst page = (title, body, head) => `<!doctype html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>${esc(title)}</title><style>${CSS}</style>${head || ''}</head><body><main><h1>${esc(title)}</h1>${body}</main></body></html>`;\n\nconst nowIso = () => new Date().toISOString();\nconst rid = () => Math.random().toString(36).slice(2, 8);\nconst safeParse = (s, d) => { try { return s ? JSON.parse(s) : d; } catch (e) { return d; } };\nconst rec = (collection, project_id, key, data, status) => ({record_key: collection + ':' + project_id + (key ? ':' + key : ''), collection, project_id, status: status || '', run_id: String($execution.id), data: JSON.stringify(data)});\n\nconst q = $('Webhook Status Page').first().json.query || {};\nconst p = safeParse($('Load Project (status)').first().json.data, null);\nif (!p || p.client_token !== q.t) return [{json: {code: 403, html: page('Not allowed', '<div class=\"box err\">Invalid or missing project link.</div>')}}];\nconst audit = $('Load Audit (status)').all().map(x => safeParse(x.json.data, null)).filter(a => a && !String(a.step).startsWith('ai_call')).sort((a, b) => String(a.ts).localeCompare(String(b.ts)));\nconst jira = $('Load Jira Records (status)').all().map(x => safeParse(x.json.data, null)).filter(Boolean);\nconst qs = 'pid=' + encodeURIComponent(p.project_id) + '&t=' + encodeURIComponent(p.client_token);\nconst steps = ['SUBMITTED', 'ANALYZING', 'WAITING_CLARIFICATION', 'REQUIREMENTS_READY', 'GENERATING', 'VALIDATING', 'READY_FOR_REVIEW', 'APPROVED', 'BACKLOG_PENDING_APPROVAL', 'PUBLISHING', 'PUBLISHED'];\nlet b = '<div class=\"box\">Project <b>' + esc(p.project_name) + '</b> (' + esc(p.project_id) + ')<br>Status: <span class=\"tag\">' + esc(p.status) + '</span> &nbsp; Version: ' + esc(p.current_version_id || '-') + ' &nbsp; Approval: ' + esc(p.approval_status) + '</div>';\nif (p.status_message) b += '<div class=\"box warn\">' + esc(p.status_message) + '</div>';\nif (p.status === 'WAITING_CLARIFICATION') b += '<a class=\"btn\" href=\"po-clarify?' + qs + '\">Answer the clarification questions</a>';\nif (['TRANSCRIPT_REVIEW', 'TRANSCRIPTION_FAILED'].includes(p.status)) b += '<a class=\"btn\" href=\"po-transcript?' + qs + '\">Review / correct the transcript</a>';\nif (jira.length) { const c = jira.filter(j => j.status === 'CREATED').length, f = jira.filter(j => j.status === 'FAILED').length; b += '<div class=\"box\">Jira publishing: ' + c + ' created, ' + f + ' failed. ' + jira.filter(j => j.status === 'CREATED').map(j => esc(j.jira_key)).join(', ') + '</div>'; }\nb += '<h2>Progress log</h2><table><tr><th>Time (UTC)</th><th>Step</th><th>Outcome</th><th>Message</th></tr>' + audit.map(a => '<tr><td>' + esc(a.ts) + '</td><td>' + esc(a.step) + '</td><td>' + esc(a.outcome) + '</td><td>' + esc(a.message) + '</td></tr>').join('') + '</table>';\nb += '<p class=\"muted\">Reload this page to refresh.</p>';\nreturn [{json: {code: 200, html: page('Project status', b)}}];\n"
+      },
+      "id": "26d3377e-ca26-4974-92ae-ae2515f43bab",
+      "name": "Render Status Page",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3568,
+        1008
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ $json.html }}",
+        "options": {
+          "responseCode": "={{ $json.code }}",
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/html; charset=utf-8"
+              }
+            ]
+          }
+        }
+      },
+      "id": "29c7bb80-535a-44f2-b129-126e5210b0c2",
+      "name": "Respond Status Page",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        3840,
+        1008
+      ]
+    },
+    {
+      "parameters": {
+        "path": "po-dashboard",
+        "authentication": "basicAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "5b791226-c347-43a0-be3d-7ecc69b5116c",
+      "name": "Webhook Dashboard",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        2528,
+        1344
+      ],
+      "webhookId": "7dd41992-9529-5de3-85f9-e048a8e821ac",
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "vxiCHtl9sxUYLCSp",
+          "name": "Unnamed credential"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "158bf295-f866-5249-a70b-814c86a4588f",
+              "name": "base_url",
+              "value": "http://localhost:5678",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "7ef555de-01f4-4d96-881b-dd8e71a363b0",
+      "name": "Config Dashboard",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2800,
+        1344
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "po_store"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "collection",
+              "keyValue": "project"
+            }
+          ]
+        },
+        "returnAll": true
+      },
+      "id": "cbd07a4b-b617-4f56-9134-420ad3b2013c",
+      "name": "Load All Projects",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        3056,
+        1344
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst esc = s => String(s ?? '').replace(/[&<>\"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[c]));\nconst CSS = `body{font-family:Arial,Helvetica,sans-serif;background:#f4f6fa;margin:0;color:#1f2937}main{max-width:900px;margin:24px auto;background:#fff;padding:24px 32px;border-radius:10px;box-shadow:0 1px 4px rgba(0,0,0,.12)}h1{font-size:22px;color:#1f3864;margin-top:0}h2{font-size:17px;color:#1f3864;border-bottom:1px solid #e5e7eb;padding-bottom:4px}label{display:block;font-weight:bold;margin:14px 0 4px}input[type=text],textarea,select{width:100%;box-sizing:border-box;padding:8px;border:1px solid #cbd5e1;border-radius:6px;font-size:14px;font-family:inherit}textarea{min-height:130px}button,.btn{background:#1f3864;color:#fff;border:0;padding:10px 18px;border-radius:6px;font-size:14px;cursor:pointer;text-decoration:none;display:inline-block;margin:6px 6px 0 0}button.alt{background:#b45309}button.danger{background:#b91c1c}button.ok{background:#15803d}.muted{color:#6b7280;font-size:13px}.box{background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:10px 14px;margin:10px 0}.err{background:#fef2f2;border-color:#fecaca;color:#991b1b}.good{background:#f0fdf4;border-color:#bbf7d0;color:#166534}.warn{background:#fffbeb;border-color:#fde68a;color:#92400e}table{border-collapse:collapse;width:100%;font-size:13px}th,td{border:1px solid #e2e8f0;padding:6px 8px;text-align:left;vertical-align:top}th{background:#1f3864;color:#fff}pre{white-space:pre-wrap;background:#f8fafc;border:1px solid #e2e8f0;padding:10px;border-radius:6px;font-size:13px}.tag{display:inline-block;padding:2px 8px;border-radius:10px;background:#e0e7ff;color:#3730a3;font-size:12px}`;\nconst page = (title, body, head) => `<!doctype html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>${esc(title)}</title><style>${CSS}</style>${head || ''}</head><body><main><h1>${esc(title)}</h1>${body}</main></body></html>`;\n\nconst nowIso = () => new Date().toISOString();\nconst rid = () => Math.random().toString(36).slice(2, 8);\nconst safeParse = (s, d) => { try { return s ? JSON.parse(s) : d; } catch (e) { return d; } };\nconst rec = (collection, project_id, key, data, status) => ({record_key: collection + ':' + project_id + (key ? ':' + key : ''), collection, project_id, status: status || '', run_id: String($execution.id), data: JSON.stringify(data)});\n\nconst ps = $('Load All Projects').all().map(x => safeParse(x.json.data, null)).filter(Boolean).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));\nconst failed = ['ANALYSIS_FAILED', 'GENERATION_FAILED', 'ERROR'];\nlet b = '<p class=\"muted\">Reviewer dashboard. Open a project to review the document or the backlog.</p><table><tr><th>Project</th><th>Name</th><th>Status</th><th>Version</th><th>Approval</th><th>Actions</th></tr>';\nfor (const p of ps) {\n  const enc = encodeURIComponent(p.project_id);\n  let a = '<a href=\"po-status?pid=' + enc + '&t=' + encodeURIComponent(p.client_token) + '\">status</a>';\n  if (p.version_counter) a += ' | <a href=\"po-review?pid=' + enc + '\">review document</a>';\n  if (['BACKLOG_PENDING_APPROVAL', 'BACKLOG_APPROVED', 'BACKLOG_FAILED', 'PUBLISHING', 'PUBLISHED', 'PARTIALLY_PUBLISHED', 'PUBLISH_FAILED', 'APPROVED'].includes(p.status)) a += ' | <a href=\"po-backlog-review?pid=' + enc + '\">backlog / Jira</a>';\n  if (failed.includes(p.status)) a += '<form method=\"post\" action=\"po-retry\" style=\"display:inline\"><input type=\"hidden\" name=\"pid\" value=\"' + esc(p.project_id) + '\"> <button class=\"alt\" style=\"padding:3px 8px\">Retry failed stage</button></form>';\n  b += '<tr><td>' + esc(p.project_id) + '</td><td>' + esc(p.project_name) + '</td><td><span class=\"tag\">' + esc(p.status) + '</span>' + (p.status_message ? '<br><span class=\"muted\">' + esc(String(p.status_message).slice(0, 160)) + '</span>' : '') + '</td><td>' + esc(p.current_version_id || '-') + '</td><td>' + esc(p.approval_status) + '</td><td>' + a + '</td></tr>';\n}\nb += '</table>' + (ps.length ? '' : '<p>No projects yet. Share <code>/webhook/po-intake</code> with your client.</p>');\nreturn [{json: {html: page('AI Product Owner - Reviewer dashboard', b)}}];\n"
+      },
+      "id": "d09f9c8b-442c-401a-84ac-87cdfe96ae04",
+      "name": "Render Dashboard",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3312,
+        1344
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ $json.html }}",
+        "options": {
+          "responseCode": 200,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/html; charset=utf-8"
+              }
+            ]
+          }
+        }
+      },
+      "id": "1f02ce7c-4ae1-4c8e-9843-75f558dbe5eb",
+      "name": "Respond Dashboard",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        3568,
+        1344
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "po-retry",
+        "authentication": "basicAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "db2993b3-5f97-4d67-a72a-78f00681ae66",
+      "name": "Webhook Retry",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        2528,
+        1680
+      ],
+      "webhookId": "a5a1e1d9-13da-5777-ae8a-93ae6889f8ec",
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "vxiCHtl9sxUYLCSp",
+          "name": "Unnamed credential"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "654c869b-e9a1-5293-8b60-c4ecbb9c2325",
+              "name": "base_url",
+              "value": "http://localhost:5678",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "08767070-b6cd-4b02-ae0f-05c34a186cb9",
+      "name": "Config Retry",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2800,
+        1680
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "po_store"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "record_key",
+              "keyValue": "=project:{{ $('Webhook Retry').first().json.body.pid }}"
+            }
+          ]
+        },
+        "returnAll": true
+      },
+      "id": "03a1cdf9-dec4-44a6-ad97-b4f8259a46b1",
+      "name": "Load Project (retry)",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        3056,
+        1680
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst esc = s => String(s ?? '').replace(/[&<>\"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[c]));\nconst CSS = `body{font-family:Arial,Helvetica,sans-serif;background:#f4f6fa;margin:0;color:#1f2937}main{max-width:900px;margin:24px auto;background:#fff;padding:24px 32px;border-radius:10px;box-shadow:0 1px 4px rgba(0,0,0,.12)}h1{font-size:22px;color:#1f3864;margin-top:0}h2{font-size:17px;color:#1f3864;border-bottom:1px solid #e5e7eb;padding-bottom:4px}label{display:block;font-weight:bold;margin:14px 0 4px}input[type=text],textarea,select{width:100%;box-sizing:border-box;padding:8px;border:1px solid #cbd5e1;border-radius:6px;font-size:14px;font-family:inherit}textarea{min-height:130px}button,.btn{background:#1f3864;color:#fff;border:0;padding:10px 18px;border-radius:6px;font-size:14px;cursor:pointer;text-decoration:none;display:inline-block;margin:6px 6px 0 0}button.alt{background:#b45309}button.danger{background:#b91c1c}button.ok{background:#15803d}.muted{color:#6b7280;font-size:13px}.box{background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:10px 14px;margin:10px 0}.err{background:#fef2f2;border-color:#fecaca;color:#991b1b}.good{background:#f0fdf4;border-color:#bbf7d0;color:#166534}.warn{background:#fffbeb;border-color:#fde68a;color:#92400e}table{border-collapse:collapse;width:100%;font-size:13px}th,td{border:1px solid #e2e8f0;padding:6px 8px;text-align:left;vertical-align:top}th{background:#1f3864;color:#fff}pre{white-space:pre-wrap;background:#f8fafc;border:1px solid #e2e8f0;padding:10px;border-radius:6px;font-size:13px}.tag{display:inline-block;padding:2px 8px;border-radius:10px;background:#e0e7ff;color:#3730a3;font-size:12px}`;\nconst page = (title, body, head) => `<!doctype html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>${esc(title)}</title><style>${CSS}</style>${head || ''}</head><body><main><h1>${esc(title)}</h1>${body}</main></body></html>`;\n\nconst nowIso = () => new Date().toISOString();\nconst rid = () => Math.random().toString(36).slice(2, 8);\nconst safeParse = (s, d) => { try { return s ? JSON.parse(s) : d; } catch (e) { return d; } };\nconst rec = (collection, project_id, key, data, status) => ({record_key: collection + ':' + project_id + (key ? ':' + key : ''), collection, project_id, status: status || '', run_id: String($execution.id), data: JSON.stringify(data)});\n\nconst md2html = (src) => {\n  const lines = String(src || '').split('\\n'); let out = '', i = 0;\n  const inl = s => esc(s).replace(/\\*\\*(.+?)\\*\\*/g, '<b>$1</b>').replace(/`(.+?)`/g, '<code>$1</code>');\n  while (i < lines.length) {\n    const l = lines[i];\n    if (l.startsWith('```')) { const lang = l.slice(3).trim(); let buf = []; i++; while (i < lines.length && !lines[i].startsWith('```')) buf.push(lines[i++]); i++;\n      out += lang === 'mermaid' ? '<pre class=\"mermaid\">' + esc(buf.join('\\n')) + '</pre>' : '<pre>' + esc(buf.join('\\n')) + '</pre>'; continue; }\n    if (l.startsWith('|')) { let rows = []; while (i < lines.length && lines[i].startsWith('|')) rows.push(lines[i++]);\n      const cells = r => r.replace(/^\\||\\|$/g, '').split('|').map(x => x.trim());\n      out += '<table>' + rows.filter((r, k) => !(k === 1 && /^\\|[-\\s|:]+\\|?$/.test(r))).map((r, k) => '<tr>' + cells(r).map(c => k === 0 ? '<th>' + inl(c) + '</th>' : '<td>' + inl(c) + '</td>').join('') + '</tr>').join('') + '</table>'; continue; }\n    if (/^- /.test(l)) { let items = []; while (i < lines.length && /^- /.test(lines[i])) items.push(lines[i++].slice(2)); out += '<ul>' + items.map(x => '<li>' + inl(x) + '</li>').join('') + '</ul>'; continue; }\n    const h = l.match(/^(#{1,4}) (.*)$/); if (h) { out += '<h' + (h[1].length + 1) + '>' + inl(h[2]) + '</h' + (h[1].length + 1) + '>'; i++; continue; }\n    if (l.startsWith('> ')) { out += '<div class=\"box\">' + inl(l.slice(2)) + '</div>'; i++; continue; }\n    if (l.trim() === '') { i++; continue; }\n    out += '<p>' + inl(l) + '</p>'; i++;\n  }\n  return out;\n};\nconst reviewerName = (headers) => { try { const a = (headers && headers.authorization) || ''; if (/^Basic /i.test(a)) return Buffer.from(a.slice(6), 'base64').toString('utf8').split(':')[0] || 'reviewer'; } catch (e) {} return 'reviewer'; };\n\nconst wh = $('Webhook Retry').first().json;\nconst p = safeParse($('Load Project (retry)').first().json.data, null);\nconst err = (c, m) => [{json: {route: 0, code: c, html: page('Retry not started', '<div class=\"box err\">' + esc(m) + '</div><a class=\"btn\" href=\"po-dashboard\">Dashboard</a>')}}];\nif (!p) return err(404, 'Project not found.');\nconst before = p.status === 'ERROR' ? (p.status_before_error || '') : p.status;\nconst map = {ANALYSIS_FAILED: ['SUBMITTED', 'po-analyze', {}], ANALYZING: ['SUBMITTED', 'po-analyze', {}], GENERATION_FAILED: ['REQUIREMENTS_READY', 'po-generate', {mode: 'initial'}], GENERATING: ['REQUIREMENTS_READY', 'po-generate', {mode: 'initial'}],\n  VALIDATING: ['VALIDATING', 'po-validate', {version_id: p.current_version_id}], REVISING: ['VALIDATING', 'po-validate', {version_id: p.current_version_id}],\n  BACKLOG_GENERATING: ['APPROVED', 'po-backlog', {version_id: p.approved_version_id}], PUBLISHING: ['PARTIALLY_PUBLISHED', 'po-publish', {}]};\nconst m = map[before];\nif (!m) return err(409, 'No automatic retry is defined for status ' + before + '. Open the project and decide manually.');\nconst now = nowIso();\nconst np = {...p, status: m[0], status_message: 'Retry started by ' + reviewerName(wh.headers) + '.', updated_at: now, workflow_run_id: String($execution.id)};\nreturn [{json: {...rec('project', p.project_id, '', np, m[0]), route: 1, trigger: m[1], body: {project_id: p.project_id, stage_token: p.stage_token, ...m[2]}}}];\n"
+      },
+      "id": "8058bcde-21fd-4973-a4cd-02893b6d57a5",
+      "name": "Plan Retry",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3312,
+        1680
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "expression",
+        "numberOutputs": 2,
+        "output": "={{ $json.route }}"
+      },
+      "id": "002c27ca-2070-4368-9b61-66c3dd22abac",
+      "name": "Route Retry",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        3568,
+        1680
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ $json.html }}",
+        "options": {
+          "responseCode": "={{ $json.code }}",
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/html; charset=utf-8"
+              }
+            ]
+          }
+        }
+      },
+      "id": "87432883-c7c6-4fd2-a523-e08c907912f8",
+      "name": "Respond Retry Error",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        3840,
+        1856
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "upsert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "po_store"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "record_key",
+              "keyValue": "={{ $json.record_key }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "record_key": "={{ $json.record_key }}",
+            "collection": "={{ $json.collection }}",
+            "project_id": "={{ $json.project_id }}",
+            "status": "={{ $json.status }}",
+            "run_id": "={{ $json.run_id }}",
+            "data": "={{ $json.data }}"
+          },
+          "matchingColumns": [
+            "record_key"
+          ],
+          "schema": [
+            {
+              "id": "record_key",
+              "displayName": "record_key",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "collection",
+              "displayName": "collection",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "project_id",
+              "displayName": "project_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "run_id",
+              "displayName": "run_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "data",
+              "displayName": "data",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "48894ebb-2e3e-4ca7-9014-3a612c4669b3",
+      "name": "Save Retry Status",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        3840,
+        1680
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config Retry').first().json.base_url }}/webhook/{{ $('Plan Retry').first().json.trigger }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($('Plan Retry').first().json.body) }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "4aab0e48-9636-4780-989a-7c7ab350cbfd",
+      "name": "Trigger Retry Stage",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        4096,
+        1680
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst esc = s => String(s ?? '').replace(/[&<>\"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[c]));\nconst CSS = `body{font-family:Arial,Helvetica,sans-serif;background:#f4f6fa;margin:0;color:#1f2937}main{max-width:900px;margin:24px auto;background:#fff;padding:24px 32px;border-radius:10px;box-shadow:0 1px 4px rgba(0,0,0,.12)}h1{font-size:22px;color:#1f3864;margin-top:0}h2{font-size:17px;color:#1f3864;border-bottom:1px solid #e5e7eb;padding-bottom:4px}label{display:block;font-weight:bold;margin:14px 0 4px}input[type=text],textarea,select{width:100%;box-sizing:border-box;padding:8px;border:1px solid #cbd5e1;border-radius:6px;font-size:14px;font-family:inherit}textarea{min-height:130px}button,.btn{background:#1f3864;color:#fff;border:0;padding:10px 18px;border-radius:6px;font-size:14px;cursor:pointer;text-decoration:none;display:inline-block;margin:6px 6px 0 0}button.alt{background:#b45309}button.danger{background:#b91c1c}button.ok{background:#15803d}.muted{color:#6b7280;font-size:13px}.box{background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:10px 14px;margin:10px 0}.err{background:#fef2f2;border-color:#fecaca;color:#991b1b}.good{background:#f0fdf4;border-color:#bbf7d0;color:#166534}.warn{background:#fffbeb;border-color:#fde68a;color:#92400e}table{border-collapse:collapse;width:100%;font-size:13px}th,td{border:1px solid #e2e8f0;padding:6px 8px;text-align:left;vertical-align:top}th{background:#1f3864;color:#fff}pre{white-space:pre-wrap;background:#f8fafc;border:1px solid #e2e8f0;padding:10px;border-radius:6px;font-size:13px}.tag{display:inline-block;padding:2px 8px;border-radius:10px;background:#e0e7ff;color:#3730a3;font-size:12px}`;\nconst page = (title, body, head) => `<!doctype html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>${esc(title)}</title><style>${CSS}</style>${head || ''}</head><body><main><h1>${esc(title)}</h1>${body}</main></body></html>`;\n\nreturn [{json: {html: page('Retry started', '<div class=\"box good\">The failed stage was restarted. Existing saved data (versions, approvals, Jira items) is preserved.</div><a class=\"btn\" href=\"po-dashboard\">Dashboard</a>')}}];\n"
+      },
+      "id": "0c294445-dfa9-41a7-bf40-f2923f7b6436",
+      "name": "Render Retry Started",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4352,
+        1680
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ $json.html }}",
+        "options": {
+          "responseCode": 200,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/html; charset=utf-8"
+              }
+            ]
+          }
+        }
+      },
+      "id": "26dcadf3-58f7-4ead-9d96-6e2603b161f2",
+      "name": "Respond Retry Started",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        4608,
+        1680
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook Event": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Load Project",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Project": {
+      "main": [
+        [
+          {
+            "node": "Verify and Build Audit Record",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify and Build Audit Record": {
+      "main": [
+        [
+          {
+            "node": "Write Audit Record",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write Audit Record": {
+      "main": [
+        [
+          {
+            "node": "Send Notification?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Notification?": {
+      "main": [
+        [
+          {
+            "node": "Slack Notification (enable me)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Slack Notification (enable me)": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Build Notification Failure Record",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Notification Failure Record": {
+      "main": [
+        [
+          {
+            "node": "Write Notification Failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook Status Page": {
+      "main": [
+        [
+          {
+            "node": "Load Project (status)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Project (status)": {
+      "main": [
+        [
+          {
+            "node": "Load Audit (status)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Audit (status)": {
+      "main": [
+        [
+          {
+            "node": "Load Jira Records (status)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Jira Records (status)": {
+      "main": [
+        [
+          {
+            "node": "Render Status Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Render Status Page": {
+      "main": [
+        [
+          {
+            "node": "Respond Status Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook Dashboard": {
+      "main": [
+        [
+          {
+            "node": "Config Dashboard",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config Dashboard": {
+      "main": [
+        [
+          {
+            "node": "Load All Projects",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load All Projects": {
+      "main": [
+        [
+          {
+            "node": "Render Dashboard",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Render Dashboard": {
+      "main": [
+        [
+          {
+            "node": "Respond Dashboard",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook Retry": {
+      "main": [
+        [
+          {
+            "node": "Config Retry",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config Retry": {
+      "main": [
+        [
+          {
+            "node": "Load Project (retry)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Project (retry)": {
+      "main": [
+        [
+          {
+            "node": "Plan Retry",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Plan Retry": {
+      "main": [
+        [
+          {
+            "node": "Route Retry",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route Retry": {
+      "main": [
+        [
+          {
+            "node": "Respond Retry Error",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Save Retry Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Retry Status": {
+      "main": [
+        [
+          {
+            "node": "Trigger Retry Stage",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Trigger Retry Stage": {
+      "main": [
+        [
+          {
+            "node": "Render Retry Started",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Render Retry Started": {
+      "main": [
+        [
+          {
+            "node": "Respond Retry Started",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false,
+    "timeSavedMode": "fixed",
+    "errorWorkflow": "iZ0s0OJOS36lZiZu",
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "versionId": "2c68a54a-bb0d-4d58-93f1-7d003f823245",
+  "meta": {
+    "instanceId": "606e249e373dd9165dbb5c0d25c61517118a3861cf55e596dedff9a957f9a2d1"
+  },
+  "nodeGroups": [],
+  "id": "vT8V5d34yNYvI79i",
+  "tags": []
+}

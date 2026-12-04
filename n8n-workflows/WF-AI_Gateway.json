@@ -1,0 +1,582 @@
+{
+  "name": "WF-AI_Gateway",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## WF-AI Gateway (internal)\nSingle place where the LLM is called. All other workflows POST here (`/webhook/po-ai`).\n- Requires a valid per-project `stage_token` (checked against the project record)\n- Bounded retries: provider errors retried by the HTTP node (3 tries), invalid JSON repaired max `max_attempts` times\n- Returns `{ok, data, attempts, error}`; never loops forever\n- Logs every call (task, duration, outcome) to the audit trail\n**Credential needed:** OpenAI API on the node 'Call LLM'.",
+        "height": 490,
+        "width": 1280,
+        "color": 4
+      },
+      "id": "42e959f8-5d99-4790-96b0-70c1b2bd0479",
+      "name": "Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1232,
+        832
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "po-ai",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "f31ab3bd-fc90-4bd6-ac5b-808f56a2d2c7",
+      "name": "Webhook AI",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        1232,
+        1344
+      ],
+      "webhookId": "da85dd89-75fa-559e-9dee-5d9e79bec150"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "3908bac2-fb43-50b3-8709-7c4b080a0a3b",
+              "name": "openai_base_url",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "9450e7ab-6226-56e1-9688-da26b47cf357",
+              "name": "ai_model",
+              "value": "openai/gpt-oss-20b",
+              "type": "string"
+            },
+            {
+              "id": "e00cdaa4-f485-5c4a-b035-b81713994711",
+              "name": "ai_timeout_ms",
+              "value": 120000,
+              "type": "number"
+            },
+            {
+              "id": "a1f6c0de-0001-4a11-9a11-000000000001",
+              "name": "max_output_tokens",
+              "value": 6000,
+              "type": "number"
+            },
+            {
+              "id": "a1f6c0de-0002-4a11-9a11-000000000002",
+              "name": "reasoning_effort",
+              "value": "low",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "2fae17e2-36e4-4d5e-a150-0d83c47d4f75",
+      "name": "Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1504,
+        1344
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst b = $input.first().json.body || {};\nconst err = [];\nfor (const k of ['project_id','stage_token','task','system','user']) if (!b[k] || typeof b[k] !== 'string') err.push('missing_or_invalid:' + k);\nif (b.user && b.user.length > 200000) err.push('user_prompt_too_large');\nreturn [{json: {\n  ok: err.length === 0, errors: err, project_id: b.project_id, stage_token: b.stage_token, task: b.task || 'unknown',\n  system: b.system, user: b.user, max_attempts: Math.min(Math.max(parseInt(b.max_attempts || 2, 10), 1), 3),\n  attempt: 1, started_at: Date.now()\n}}];\n"
+      },
+      "id": "cf51a634-a926-4c90-a3f1-f6e7954acb17",
+      "name": "Parse Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        1344
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "po_store"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "record_key",
+              "keyValue": "=project:{{ $('Parse Request').first().json.project_id }}"
+            }
+          ]
+        },
+        "returnAll": true
+      },
+      "id": "fd55b2cd-9545-4ca9-a99c-89178af31e6d",
+      "name": "Load Project",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2016,
+        1344
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const mkBody = (msgs) => { const C = $('Config').first().json; const b = {model: C.ai_model, response_format: {type: 'json_object'}, messages: msgs}; if (Number(C.max_output_tokens) > 0) b.max_completion_tokens = Number(C.max_output_tokens); if (C.reasoning_effort) b.reasoning_effort = String(C.reasoning_effort); return b; };\n\nconst p = $('Parse Request').first().json;\nconst row = $input.first().json;\nlet ok = p.ok, reason = p.errors.join(',');\nif (ok) {\n  let proj = null;\n  try { proj = row && row.data ? JSON.parse(row.data) : null; } catch (e) {}\n  if (!proj || !proj.stage_token || proj.stage_token !== p.stage_token) { ok = false; reason = 'unauthorized'; }\n}\nreturn [{json: {...p, ok, reason,\n  openai_body: ok ? mkBody([{role: 'system', content: p.system}, {role: 'user', content: p.user}]) : null}}];\n"
+      },
+      "id": "addd231f-87e6-4da9-aa70-83a105c01c35",
+      "name": "Verify Token",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2272,
+        1344
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "4abfac13-ee71-595f-a293-62b106383b8d",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "cc5534fa-9273-48bc-a73d-4c9400f153b8",
+      "name": "Authorized?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2544,
+        1344
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ ($('Config').first().json.openai_base_url || 'https://api.groq.com/openai/v1').replace(/\\/+$/, '') }}/chat/completions",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "openAiApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.openai_body) }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "6416444e-4381-4d91-b9b3-bf7f43a5e190",
+      "name": "Call LLM",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2800,
+        1184
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "credentials": {
+        "openAiApi": {
+          "id": "vZ3hKOsCAah7UX8g",
+          "name": "OpenAI account 2"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst ctx = $('Verify Token').first().json;\nconst prev = $('Prepare Repair').isExecuted ? $('Prepare Repair').last().json : null;\nconst state = prev || ctx;\nconst r = $input.first().json;\nlet out = {...state, ai_ok: false, retry: false, rate_limited: false, data: null, error: null};\nif (r.error || !r.choices) {\n  const e = r.error;\n  let et = 'no choices returned';\n  if (e) { const readable = typeof e === 'string' ? e : [e.message, e.description, (e.httpCode || e.code) ? '(HTTP ' + (e.httpCode || e.code) + ')' : ''].filter(Boolean).join(' '); et = (readable || 'error') + ' | raw: ' + (typeof e === 'string' ? '' : JSON.stringify(e).slice(0, 500)); }\n  out.error = 'provider_error: ' + et.slice(0, 700);\n  const jsonFail = /json_validate_failed|failed to generate json|max completion tokens|max_tokens|finish_reason.{0,5}length/i.test(et);\n  out.rate_limited = /too many requests|spacing your requests|rate.?limit|\\b429\\b|tokens per (minute|day)|quota/i.test(et + ' ' + JSON.stringify(r.error || {}));\n  out.rl_attempt = state.rl_attempt || 0;\n  out.retry = out.rate_limited && out.rl_attempt < 2;          // wait + retry (bounded: max 2 extra tries)\n  if (!out.rate_limited && jsonFail) { out.error = 'invalid_json: the model output was cut off or not valid JSON (' + et.slice(0, 160) + ')'; out.retry = state.attempt < state.max_attempts; out.bad_output = ''; }\n} else {\n  const raw = (r.choices[0].message && r.choices[0].message.content) || '';\n  let txt = raw.trim().replace(/^```(?:json)?/i, '').replace(/```$/, '').trim();\n  try {\n    const parsed = JSON.parse(txt);\n    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('top-level value must be a JSON object');\n    out.ai_ok = true; out.data = parsed;\n  } catch (e) {\n    out.error = 'invalid_json: ' + e.message;\n    out.retry = state.attempt < state.max_attempts;\n    out.bad_output = raw.slice(0, 4000);\n  }\n  out.usage = r.usage || null;\n}\nreturn [{json: out}];\n"
+      },
+      "id": "c857006a-6a4c-4fb1-bf5c-7e9b91ed1703",
+      "name": "Parse AI Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3056,
+        1184
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "50f26f54-61cf-5750-b718-1592860794f0",
+              "leftValue": "={{ $json.retry }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "af92f96b-a0cb-4dd2-a604-e6634b40624e",
+      "name": "Retry Invalid JSON?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3312,
+        1184
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const mkBody = (msgs) => { const C = $('Config').first().json; const b = {model: C.ai_model, response_format: {type: 'json_object'}, messages: msgs}; if (Number(C.max_output_tokens) > 0) b.max_completion_tokens = Number(C.max_output_tokens); if (C.reasoning_effort) b.reasoning_effort = String(C.reasoning_effort); return b; };\nconst s = $input.first().json;\nif (s.rate_limited) {\n  // provider rate limit (e.g. free-tier tokens/minute): same prompt, wait, try again (bounded)\n  const n = (s.rl_attempt || 0) + 1;\n  return [{json: {...s, rl_attempt: n, retry: false, rate_limited: false, wait_s: 20 * n,\n    openai_body: mkBody([{role: 'system', content: s.system}, {role: 'user', content: s.user}])}}];\n}\nconst msgs = [{role: 'system', content: s.system}, {role: 'user', content: s.user}];\nif (s.bad_output && s.bad_output.trim()) msgs.push({role: 'assistant', content: s.bad_output});   // an empty assistant message makes the provider answer 400\nmsgs.push({role: 'user', content: 'Your previous reply could not be used: ' + String(s.error).slice(0, 300) + '. Reply again with ONLY one valid, COMPACT JSON object that follows the required structure: shorter descriptions, at most 3 acceptance criteria per item. No prose, no markdown.'});\nreturn [{json: {...s, attempt: s.attempt + 1, retry: false, wait_s: 0, openai_body: mkBody(msgs)}}];\n"
+      },
+      "id": "a62b6c20-dd67-4205-97c8-3b54d3f4c0a5",
+      "name": "Prepare Repair",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3584,
+        1344
+      ]
+    },
+    {
+      "parameters": {
+        "amount": "={{ $json.wait_s }}"
+      },
+      "id": "bc1c818d-0cd4-4006-abbd-4edf4c8bc679",
+      "name": "Backoff Wait",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        3584,
+        1520
+      ],
+      "webhookId": "b9763b95-795c-5934-b720-b521870e7cf7"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst s = $input.first().json;\nconst bad = $('Verify Token').first().json;\nconst unauthorized = !bad.ok;\nlet response;\nif (unauthorized) response = {ok: false, error: bad.reason === 'unauthorized' ? 'unauthorized' : 'bad_request: ' + bad.reason, attempts: 0, data: null};\nelse response = {ok: !!s.ai_ok, error: s.ai_ok ? null : s.error, attempts: s.attempt, data: s.ai_ok ? s.data : null};\nconst started = bad.started_at || Date.now();\nconst rec = {record_key: 'audit:' + (bad.project_id || 'none') + ':' + Date.now() + ':' + Math.random().toString(36).slice(2, 7),\n  collection: 'audit', project_id: bad.project_id || 'none', status: response.ok ? 'ok' : 'error', run_id: String($execution.id),\n  data: JSON.stringify({step: 'ai_call:' + (bad.task || ''), outcome: response.ok ? 'success' : 'failure', error: response.error,\n    attempts: response.attempts, duration_ms: Date.now() - started, usage: s.usage || null, ts: new Date().toISOString(), workflow: 'WF-AI_Gateway'})};\nreturn [{json: {response, record: rec, http_code: unauthorized ? 401 : 200, ...rec}}];\n"
+      },
+      "id": "e3e94583-ed85-4254-bd71-bf3ca542def3",
+      "name": "Finalize",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3840,
+        1344
+      ]
+    },
+    {
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "po_store"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "record_key": "={{ $json.record_key }}",
+            "collection": "={{ $json.collection }}",
+            "project_id": "={{ $json.project_id }}",
+            "status": "={{ $json.status }}",
+            "run_id": "={{ $json.run_id }}",
+            "data": "={{ $json.data }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "record_key",
+              "displayName": "record_key",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "collection",
+              "displayName": "collection",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "project_id",
+              "displayName": "project_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "run_id",
+              "displayName": "run_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "data",
+              "displayName": "data",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "67be4ba9-8ec4-4409-b9a5-178c8862b9ef",
+      "name": "Log AI Call",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        4096,
+        1344
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $('Finalize').first().json.response }}",
+        "options": {
+          "responseCode": "={{ $('Finalize').first().json.http_code }}"
+        }
+      },
+      "id": "1cc16f49-be66-4420-9381-61670bc077cd",
+      "name": "Respond",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        4352,
+        1344
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook AI": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Parse Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Request": {
+      "main": [
+        [
+          {
+            "node": "Load Project",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Project": {
+      "main": [
+        [
+          {
+            "node": "Verify Token",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify Token": {
+      "main": [
+        [
+          {
+            "node": "Authorized?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Authorized?": {
+      "main": [
+        [
+          {
+            "node": "Call LLM",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Finalize",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call LLM": {
+      "main": [
+        [
+          {
+            "node": "Parse AI Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse AI Response": {
+      "main": [
+        [
+          {
+            "node": "Retry Invalid JSON?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Retry Invalid JSON?": {
+      "main": [
+        [
+          {
+            "node": "Prepare Repair",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Finalize",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Repair": {
+      "main": [
+        [
+          {
+            "node": "Backoff Wait",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Backoff Wait": {
+      "main": [
+        [
+          {
+            "node": "Call LLM",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Finalize": {
+      "main": [
+        [
+          {
+            "node": "Log AI Call",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log AI Call": {
+      "main": [
+        [
+          {
+            "node": "Respond",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false,
+    "timeSavedMode": "fixed",
+    "errorWorkflow": "iZ0s0OJOS36lZiZu",
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "versionId": "240762df-90e7-41fb-9dd1-e3c2c1d73d34",
+  "meta": {
+    "instanceId": "606e249e373dd9165dbb5c0d25c61517118a3861cf55e596dedff9a957f9a2d1"
+  },
+  "nodeGroups": [],
+  "id": "tre0m4qisAlMFGnC",
+  "tags": []
+}

@@ -1,0 +1,1758 @@
+{
+  "name": "WF-05_Human_Review_and_Approval",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## WF-05 Human Review and Approval\n**Reviewer pages (Basic Auth credential 'PO Reviewer Basic Auth'):** `GET /webhook/po-review?pid=` and `POST po-review-submit`.\nThe reviewer can **Approve**, **Request changes**, **Reject/stop**, or **save edits** (edits create a NEW version that must be validated and approved again).\nApproval is bound to the exact `version_id` + SHA256 fingerprint + a per-version review token. Any new version rotates the token, so an old page/approval can never authorize a different version.",
+        "height": 490,
+        "width": 1540,
+        "color": 4
+      },
+      "id": "86574662-2ab1-4520-a821-02b223901023",
+      "name": "Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        4128,
+        1568
+      ]
+    },
+    {
+      "parameters": {
+        "path": "po-review",
+        "authentication": "basicAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "4fcc8383-f8d9-4609-ae26-82dddb7eb252",
+      "name": "Webhook Review Page",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        4128,
+        1920
+      ],
+      "webhookId": "6eeeea5c-613b-5ae3-9f5d-2f9f4af2f56e",
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "vxiCHtl9sxUYLCSp",
+          "name": "Unnamed credential"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "41545027-1d3b-5811-b221-e9bd98704bdf",
+              "name": "base_url",
+              "value": "http://localhost:5678",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "dd1d5870-a098-4c61-9635-ad525beaa653",
+      "name": "Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        4400,
+        1920
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "po_store"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "record_key",
+              "keyValue": "=project:{{ $('Webhook Review Page').first().json.query.pid }}"
+            }
+          ]
+        },
+        "returnAll": true
+      },
+      "id": "39c8c71a-48a1-403a-a8c2-427046da1eba",
+      "name": "Load Project (page)",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        4656,
+        1920
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "po_store"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "record_key",
+              "keyValue": "=docver:{{ $('Webhook Review Page').first().json.query.pid }}:{{ JSON.parse($('Load Project (page)').first().json.data || '{}').version_counter || 0 }}"
+            }
+          ]
+        },
+        "returnAll": true
+      },
+      "id": "36f3915d-3586-4e2d-a3c3-07ee7b79d6b8",
+      "name": "Load Version (page)",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        4912,
+        1920
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "po_store"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "record_key",
+              "keyValue": "=valid:{{ $('Webhook Review Page').first().json.query.pid }}:{{ JSON.parse($('Load Project (page)').first().json.data || '{}').current_version_id }}"
+            }
+          ]
+        },
+        "returnAll": true
+      },
+      "id": "0a86c749-06b2-4a00-8deb-975962da302b",
+      "name": "Load Validation (page)",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        5168,
+        1920
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "po_store"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "record_key",
+              "keyValue": "=reviewtoken:{{ $('Webhook Review Page').first().json.query.pid }}"
+            }
+          ]
+        },
+        "returnAll": true
+      },
+      "id": "60e8ce82-9d5a-4e02-999b-f3840764cbe9",
+      "name": "Load Review Token (page)",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        5440,
+        1920
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "po_store"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "project_id",
+              "keyValue": "={{ $('Webhook Review Page').first().json.query.pid }}"
+            },
+            {
+              "keyName": "collection",
+              "keyValue": "approval"
+            }
+          ]
+        },
+        "returnAll": true
+      },
+      "id": "dab56d26-492b-48ef-b297-43886eca1f0c",
+      "name": "Load Decision History (page)",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        5696,
+        1920
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst esc = s => String(s ?? '').replace(/[&<>\"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[c]));\nconst CSS = `body{font-family:Arial,Helvetica,sans-serif;background:#f4f6fa;margin:0;color:#1f2937}main{max-width:900px;margin:24px auto;background:#fff;padding:24px 32px;border-radius:10px;box-shadow:0 1px 4px rgba(0,0,0,.12)}h1{font-size:22px;color:#1f3864;margin-top:0}h2{font-size:17px;color:#1f3864;border-bottom:1px solid #e5e7eb;padding-bottom:4px}label{display:block;font-weight:bold;margin:14px 0 4px}input[type=text],textarea,select{width:100%;box-sizing:border-box;padding:8px;border:1px solid #cbd5e1;border-radius:6px;font-size:14px;font-family:inherit}textarea{min-height:130px}button,.btn{background:#1f3864;color:#fff;border:0;padding:10px 18px;border-radius:6px;font-size:14px;cursor:pointer;text-decoration:none;display:inline-block;margin:6px 6px 0 0}button.alt{background:#b45309}button.danger{background:#b91c1c}button.ok{background:#15803d}.muted{color:#6b7280;font-size:13px}.box{background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:10px 14px;margin:10px 0}.err{background:#fef2f2;border-color:#fecaca;color:#991b1b}.good{background:#f0fdf4;border-color:#bbf7d0;color:#166534}.warn{background:#fffbeb;border-color:#fde68a;color:#92400e}table{border-collapse:collapse;width:100%;font-size:13px}th,td{border:1px solid #e2e8f0;padding:6px 8px;text-align:left;vertical-align:top}th{background:#1f3864;color:#fff}pre{white-space:pre-wrap;background:#f8fafc;border:1px solid #e2e8f0;padding:10px;border-radius:6px;font-size:13px}.tag{display:inline-block;padding:2px 8px;border-radius:10px;background:#e0e7ff;color:#3730a3;font-size:12px}`;\nconst page = (title, body, head) => `<!doctype html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>${esc(title)}</title><style>${CSS}</style>${head || ''}</head><body><main><h1>${esc(title)}</h1>${body}</main></body></html>`;\n\nconst nowIso = () => new Date().toISOString();\nconst rid = () => Math.random().toString(36).slice(2, 8);\nconst safeParse = (s, d) => { try { return s ? JSON.parse(s) : d; } catch (e) { return d; } };\nconst rec = (collection, project_id, key, data, status) => ({record_key: collection + ':' + project_id + (key ? ':' + key : ''), collection, project_id, status: status || '', run_id: String($execution.id), data: JSON.stringify(data)});\n\nconst md2html = (src) => {\n  const lines = String(src || '').split('\\n'); let out = '', i = 0;\n  const inl = s => esc(s).replace(/\\*\\*(.+?)\\*\\*/g, '<b>$1</b>').replace(/`(.+?)`/g, '<code>$1</code>');\n  while (i < lines.length) {\n    const l = lines[i];\n    if (l.startsWith('```')) { const lang = l.slice(3).trim(); let buf = []; i++; while (i < lines.length && !lines[i].startsWith('```')) buf.push(lines[i++]); i++;\n      out += lang === 'mermaid' ? '<pre class=\"mermaid\">' + esc(buf.join('\\n')) + '</pre>' : '<pre>' + esc(buf.join('\\n')) + '</pre>'; continue; }\n    if (l.startsWith('|')) { let rows = []; while (i < lines.length && lines[i].startsWith('|')) rows.push(lines[i++]);\n      const cells = r => r.replace(/^\\||\\|$/g, '').split('|').map(x => x.trim());\n      out += '<table>' + rows.filter((r, k) => !(k === 1 && /^\\|[-\\s|:]+\\|?$/.test(r))).map((r, k) => '<tr>' + cells(r).map(c => k === 0 ? '<th>' + inl(c) + '</th>' : '<td>' + inl(c) + '</td>').join('') + '</tr>').join('') + '</table>'; continue; }\n    if (/^- /.test(l)) { let items = []; while (i < lines.length && /^- /.test(lines[i])) items.push(lines[i++].slice(2)); out += '<ul>' + items.map(x => '<li>' + inl(x) + '</li>').join('') + '</ul>'; continue; }\n    const h = l.match(/^(#{1,4}) (.*)$/); if (h) { out += '<h' + (h[1].length + 1) + '>' + inl(h[2]) + '</h' + (h[1].length + 1) + '>'; i++; continue; }\n    if (l.startsWith('> ')) { out += '<div class=\"box\">' + inl(l.slice(2)) + '</div>'; i++; continue; }\n    if (l.trim() === '') { i++; continue; }\n    out += '<p>' + inl(l) + '</p>'; i++;\n  }\n  return out;\n};\nconst reviewerName = (headers) => { try { const a = (headers && headers.authorization) || ''; if (/^Basic /i.test(a)) return Buffer.from(a.slice(6), 'base64').toString('utf8').split(':')[0] || 'reviewer'; } catch (e) {} return 'reviewer'; };\n\nconst q = $('Webhook Review Page').first().json.query || {};\nconst p = safeParse($('Load Project (page)').first().json.data, null);\nconst v = safeParse($('Load Version (page)').first().json.data, null);\nconst val = safeParse($('Load Validation (page)').first().json.data, null);\nconst tok = safeParse($('Load Review Token (page)').first().json.data, null);\nconst hist = $('Load Decision History (page)').all().map(x => safeParse(x.json.data, null)).filter(Boolean).sort((a, b) => String(a.decided_at).localeCompare(String(b.decided_at)));\nif (!p) return [{json: {code: 404, html: page('Project not found', '<div class=\"box err\">Unknown project.</div><a class=\"btn\" href=\"po-dashboard\">Dashboard</a>')}}];\nlet b = '<p><a class=\"btn\" href=\"po-dashboard\">&larr; Dashboard</a></p><div class=\"box\">Project <b>' + esc(p.project_name) + '</b> (' + esc(p.project_id) + ') - status <span class=\"tag\">' + esc(p.status) + '</span> - approval: <span class=\"tag\">' + esc(p.approval_status) + '</span> - current version: <b>' + esc(p.current_version_id || '-') + '</b></div>';\nif (p.status_message) b += '<div class=\"box warn\">' + esc(p.status_message) + '</div>';\nconst reviewable = p.status === 'READY_FOR_REVIEW' && v && tok && tok.version_id === v.version_id && tok.status === 'open';\nif (val) {\n  const bl = val.findings.filter(f => f.severity === 'blocking'), wr = val.findings.filter(f => f.severity !== 'blocking');\n  b += '<h2>Validation report (' + esc(val.version_id) + ') - ' + esc(val.outcome) + '</h2><div class=\"box ' + (bl.length ? 'err' : 'good') + '\">Blocking: ' + bl.length + ' | Warnings/info: ' + wr.length + ' | AI reviewer: ' + esc(val.ai_review_status) + '</div>';\n  if (val.findings.length) b += '<table><tr><th>Severity</th><th>Category</th><th>Ref</th><th>Finding</th><th>Source</th></tr>' + val.findings.map(f => '<tr><td>' + esc(f.severity) + '</td><td>' + esc(f.category) + '</td><td>' + esc(f.ref) + '</td><td>' + esc(f.description) + '</td><td>' + esc(f.source) + '</td></tr>').join('') + '</table>';\n}\nif (reviewable) {\n  const blocked = val && val.blocking_count > 0;\n  b += '<h2>Decision</h2><form method=\"post\" action=\"po-review-submit\"><input type=\"hidden\" name=\"pid\" value=\"' + esc(p.project_id) + '\"><input type=\"hidden\" name=\"version_id\" value=\"' + esc(v.version_id) + '\"><input type=\"hidden\" name=\"review_token\" value=\"' + esc(tok.token) + '\">' +\n    '<label>Comments (required for \"Request changes\")</label><textarea name=\"comments\"></textarea>' +\n    '<button class=\"ok\" name=\"decision\" value=\"approve\"' + (blocked ? ' disabled title=\"Blocking validation findings must be resolved first\"' : '') + '>Approve ' + esc(v.version_id) + '</button>' +\n    '<button class=\"alt\" name=\"decision\" value=\"request_changes\">Request changes</button>' +\n    '<button class=\"danger\" name=\"decision\" value=\"reject\" onclick=\"return confirm(\\'Reject and stop this project?\\')\">Reject / stop</button>' +\n    (blocked ? '<p class=\"muted\">Approval is disabled while blocking findings exist. Request changes or edit the document.</p>' : '') +\n    '<details><summary><b>Edit the document</b> (saving creates a new version that is re-validated and needs a new approval)</summary><textarea name=\"edited_md\" style=\"min-height:300px;font-family:monospace\">' + esc(v.content_md) + '</textarea><button name=\"decision\" value=\"edit\">Save edits as new version</button></details></form>';\n} else if (p.status === 'READY_FOR_REVIEW') b += '<div class=\"box warn\">This version is not open for review (token mismatch). Refresh the dashboard.</div>';\nif (hist.length) b += '<h2>Decision history</h2><table><tr><th>When</th><th>Version</th><th>Decision</th><th>Reviewer</th><th>Comments</th></tr>' + hist.map(h => '<tr><td>' + esc(h.decided_at) + '</td><td>' + esc(h.version_id) + '</td><td>' + esc(h.decision) + '</td><td>' + esc(h.reviewer) + '</td><td>' + esc(h.comments || '') + '</td></tr>').join('') + '</table>';\nif (v) b += '<h2>Document ' + esc(v.version_id) + ' (source: ' + esc(v.source) + ', fingerprint ' + esc(String(v.fingerprint || '').slice(0, 12)) + ')</h2><div class=\"box\">' + md2html(v.content_md) + '</div>';\nconst head = '<script src=\"https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js\"></script><script>window.addEventListener(\"load\",function(){try{mermaid.initialize({startOnLoad:true});mermaid.run();}catch(e){}});</script>';\nreturn [{json: {code: 200, html: page('Review - ' + p.project_name, b, head)}}];\n"
+      },
+      "id": "d52add40-40a7-46a8-95ce-b198e1fb7efa",
+      "name": "Render Review Page",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5952,
+        1920
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ $json.html }}",
+        "options": {
+          "responseCode": "={{ $json.code }}",
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/html; charset=utf-8"
+              }
+            ]
+          }
+        }
+      },
+      "id": "604b540b-66d8-4fdd-9d1b-7fa22e53a717",
+      "name": "Respond Review Page",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        6208,
+        1920
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "po-review-submit",
+        "authentication": "basicAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "2ec190f3-319b-408b-87f9-499bbfecc3be",
+      "name": "Webhook Review Submit",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        4128,
+        2432
+      ],
+      "webhookId": "90b125ac-9333-5fdd-a76c-c5690be238ec",
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "vxiCHtl9sxUYLCSp",
+          "name": "Unnamed credential"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "aef84309-29cb-5d29-b1e3-f9522f26d264",
+              "name": "base_url",
+              "value": "http://localhost:5678",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "257ac565-0c58-487c-90bf-80b563d07cb1",
+      "name": "Config Submit",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        4400,
+        2432
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "po_store"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "record_key",
+              "keyValue": "=project:{{ $('Webhook Review Submit').first().json.body.pid }}"
+            }
+          ]
+        },
+        "returnAll": true
+      },
+      "id": "7a85af9c-9fd8-4148-9bcb-6df8583f8483",
+      "name": "Load Project (submit)",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        4656,
+        2432
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "po_store"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "record_key",
+              "keyValue": "=docver:{{ $('Webhook Review Submit').first().json.body.pid }}:{{ JSON.parse($('Load Project (submit)').first().json.data || '{}').version_counter || 0 }}"
+            }
+          ]
+        },
+        "returnAll": true
+      },
+      "id": "d8e7c1a2-236b-4089-b775-2bf2e0b0ceeb",
+      "name": "Load Version (submit)",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        4912,
+        2432
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "po_store"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "record_key",
+              "keyValue": "=valid:{{ $('Webhook Review Submit').first().json.body.pid }}:{{ JSON.parse($('Load Project (submit)').first().json.data || '{}').current_version_id }}"
+            }
+          ]
+        },
+        "returnAll": true
+      },
+      "id": "2dd5cef1-5da4-450f-b625-1296ce89deaa",
+      "name": "Load Validation (submit)",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        5168,
+        2432
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "po_store"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "record_key",
+              "keyValue": "=reviewtoken:{{ $('Webhook Review Submit').first().json.body.pid }}"
+            }
+          ]
+        },
+        "returnAll": true
+      },
+      "id": "a23ef800-3a57-477e-b248-47417729a176",
+      "name": "Load Review Token (submit)",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        5440,
+        2432
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst esc = s => String(s ?? '').replace(/[&<>\"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[c]));\nconst CSS = `body{font-family:Arial,Helvetica,sans-serif;background:#f4f6fa;margin:0;color:#1f2937}main{max-width:900px;margin:24px auto;background:#fff;padding:24px 32px;border-radius:10px;box-shadow:0 1px 4px rgba(0,0,0,.12)}h1{font-size:22px;color:#1f3864;margin-top:0}h2{font-size:17px;color:#1f3864;border-bottom:1px solid #e5e7eb;padding-bottom:4px}label{display:block;font-weight:bold;margin:14px 0 4px}input[type=text],textarea,select{width:100%;box-sizing:border-box;padding:8px;border:1px solid #cbd5e1;border-radius:6px;font-size:14px;font-family:inherit}textarea{min-height:130px}button,.btn{background:#1f3864;color:#fff;border:0;padding:10px 18px;border-radius:6px;font-size:14px;cursor:pointer;text-decoration:none;display:inline-block;margin:6px 6px 0 0}button.alt{background:#b45309}button.danger{background:#b91c1c}button.ok{background:#15803d}.muted{color:#6b7280;font-size:13px}.box{background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:10px 14px;margin:10px 0}.err{background:#fef2f2;border-color:#fecaca;color:#991b1b}.good{background:#f0fdf4;border-color:#bbf7d0;color:#166534}.warn{background:#fffbeb;border-color:#fde68a;color:#92400e}table{border-collapse:collapse;width:100%;font-size:13px}th,td{border:1px solid #e2e8f0;padding:6px 8px;text-align:left;vertical-align:top}th{background:#1f3864;color:#fff}pre{white-space:pre-wrap;background:#f8fafc;border:1px solid #e2e8f0;padding:10px;border-radius:6px;font-size:13px}.tag{display:inline-block;padding:2px 8px;border-radius:10px;background:#e0e7ff;color:#3730a3;font-size:12px}`;\nconst page = (title, body, head) => `<!doctype html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>${esc(title)}</title><style>${CSS}</style>${head || ''}</head><body><main><h1>${esc(title)}</h1>${body}</main></body></html>`;\n\nconst nowIso = () => new Date().toISOString();\nconst rid = () => Math.random().toString(36).slice(2, 8);\nconst safeParse = (s, d) => { try { return s ? JSON.parse(s) : d; } catch (e) { return d; } };\nconst rec = (collection, project_id, key, data, status) => ({record_key: collection + ':' + project_id + (key ? ':' + key : ''), collection, project_id, status: status || '', run_id: String($execution.id), data: JSON.stringify(data)});\n\nconst md2html = (src) => {\n  const lines = String(src || '').split('\\n'); let out = '', i = 0;\n  const inl = s => esc(s).replace(/\\*\\*(.+?)\\*\\*/g, '<b>$1</b>').replace(/`(.+?)`/g, '<code>$1</code>');\n  while (i < lines.length) {\n    const l = lines[i];\n    if (l.startsWith('```')) { const lang = l.slice(3).trim(); let buf = []; i++; while (i < lines.length && !lines[i].startsWith('```')) buf.push(lines[i++]); i++;\n      out += lang === 'mermaid' ? '<pre class=\"mermaid\">' + esc(buf.join('\\n')) + '</pre>' : '<pre>' + esc(buf.join('\\n')) + '</pre>'; continue; }\n    if (l.startsWith('|')) { let rows = []; while (i < lines.length && lines[i].startsWith('|')) rows.push(lines[i++]);\n      const cells = r => r.replace(/^\\||\\|$/g, '').split('|').map(x => x.trim());\n      out += '<table>' + rows.filter((r, k) => !(k === 1 && /^\\|[-\\s|:]+\\|?$/.test(r))).map((r, k) => '<tr>' + cells(r).map(c => k === 0 ? '<th>' + inl(c) + '</th>' : '<td>' + inl(c) + '</td>').join('') + '</tr>').join('') + '</table>'; continue; }\n    if (/^- /.test(l)) { let items = []; while (i < lines.length && /^- /.test(lines[i])) items.push(lines[i++].slice(2)); out += '<ul>' + items.map(x => '<li>' + inl(x) + '</li>').join('') + '</ul>'; continue; }\n    const h = l.match(/^(#{1,4}) (.*)$/); if (h) { out += '<h' + (h[1].length + 1) + '>' + inl(h[2]) + '</h' + (h[1].length + 1) + '>'; i++; continue; }\n    if (l.startsWith('> ')) { out += '<div class=\"box\">' + inl(l.slice(2)) + '</div>'; i++; continue; }\n    if (l.trim() === '') { i++; continue; }\n    out += '<p>' + inl(l) + '</p>'; i++;\n  }\n  return out;\n};\nconst reviewerName = (headers) => { try { const a = (headers && headers.authorization) || ''; if (/^Basic /i.test(a)) return Buffer.from(a.slice(6), 'base64').toString('utf8').split(':')[0] || 'reviewer'; } catch (e) {} return 'reviewer'; };\n\nconst wh = $('Webhook Review Submit').first().json;\nconst b = wh.body || {};\nconst p = safeParse($('Load Project (submit)').first().json.data, null);\nconst v = safeParse($('Load Version (submit)').first().json.data, null);\nconst val = safeParse($('Load Validation (submit)').first().json.data, null);\nconst tok = safeParse($('Load Review Token (submit)').first().json.data, null);\nconst back = '<p><a class=\"btn\" href=\"po-dashboard\">Dashboard</a></p>';\nconst err = (code, m) => [{json: {route: 0, code, html: page('Decision not recorded', '<div class=\"box err\">' + esc(m) + '</div>' + back)}}];\nif (!p || !v || !tok) return err(404, 'Project, version or review token not found.');\nif (p.status !== 'READY_FOR_REVIEW') return err(409, 'The project is not waiting for review (status: ' + p.status + ').');\nif (b.version_id !== p.current_version_id || b.version_id !== v.version_id || b.version_id !== tok.version_id) return err(409, 'This review page is OUTDATED: the current version is ' + p.current_version_id + '. Reload the review page. Your decision was NOT recorded.');\nif (!b.review_token || b.review_token !== tok.token || tok.status !== 'open') return err(403, 'Invalid or already used review token. Reload the review page.');\nconst decision = String(b.decision || '');\nconst comments = String(b.comments || '').trim().slice(0, 4000);\nconst reviewer = reviewerName(wh.headers);\nconst base = {project_id: p.project_id, stage_token: p.stage_token, client_token: p.client_token, version_id: v.version_id, reviewer, comments, content_md: v.content_md, decision};\nif (decision === 'approve') {\n  if (!val || val.blocking_count > 0 || val.outcome === 'BLOCKED') return err(400, 'Approval is blocked: the validation report contains blocking findings.');\n  return [{json: {route: 1, ...base}}];\n}\nif (decision === 'request_changes') { if (!comments) return err(400, 'Comments are required when requesting changes.'); return [{json: {route: 2, ...base}}]; }\nif (decision === 'reject') return [{json: {route: 3, ...base}}];\nif (decision === 'edit') {\n  const edited = String(b.edited_md || '').replace(/\\r/g, '');\n  if (!edited.trim() || edited.trim() === String(v.content_md || '').replace(/\\r/g, '').trim()) return err(400, 'No change detected in the document text. Nothing was saved.');\n  if (edited.length > 200000) return err(400, 'Edited document is too large.');\n  return [{json: {route: 4, ...base, edited_md: edited}}];\n}\nreturn err(400, 'Unknown decision.');\n"
+      },
+      "id": "1c68ef99-10e9-4938-bbfd-9e8c15b4ff69",
+      "name": "Check Review Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5696,
+        2432
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "expression",
+        "numberOutputs": 5,
+        "output": "={{ $json.route }}"
+      },
+      "id": "9eef1a47-69ea-4730-828f-b2d3093f758e",
+      "name": "Route Decision",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        5952,
+        2432
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ $json.html }}",
+        "options": {
+          "responseCode": "={{ $json.code }}",
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/html; charset=utf-8"
+              }
+            ]
+          }
+        }
+      },
+      "id": "1ba85c06-7b80-416d-91b3-fa33a6d53e9d",
+      "name": "Respond Review Error",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        6208,
+        2256
+      ]
+    },
+    {
+      "parameters": {
+        "type": "SHA256",
+        "value": "={{ $json.content_md }}",
+        "dataPropertyName": "fresh_fingerprint"
+      },
+      "id": "09ef8060-5274-4e07-bbee-89fc546c256f",
+      "name": "Fingerprint Approved Content (SHA256)",
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 1,
+      "position": [
+        6208,
+        2432
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst nowIso = () => new Date().toISOString();\nconst rid = () => Math.random().toString(36).slice(2, 8);\nconst safeParse = (s, d) => { try { return s ? JSON.parse(s) : d; } catch (e) { return d; } };\nconst rec = (collection, project_id, key, data, status) => ({record_key: collection + ':' + project_id + (key ? ':' + key : ''), collection, project_id, status: status || '', run_id: String($execution.id), data: JSON.stringify(data)});\n\nconst esc = s => String(s ?? '').replace(/[&<>\"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[c]));\nconst CSS = `body{font-family:Arial,Helvetica,sans-serif;background:#f4f6fa;margin:0;color:#1f2937}main{max-width:900px;margin:24px auto;background:#fff;padding:24px 32px;border-radius:10px;box-shadow:0 1px 4px rgba(0,0,0,.12)}h1{font-size:22px;color:#1f3864;margin-top:0}h2{font-size:17px;color:#1f3864;border-bottom:1px solid #e5e7eb;padding-bottom:4px}label{display:block;font-weight:bold;margin:14px 0 4px}input[type=text],textarea,select{width:100%;box-sizing:border-box;padding:8px;border:1px solid #cbd5e1;border-radius:6px;font-size:14px;font-family:inherit}textarea{min-height:130px}button,.btn{background:#1f3864;color:#fff;border:0;padding:10px 18px;border-radius:6px;font-size:14px;cursor:pointer;text-decoration:none;display:inline-block;margin:6px 6px 0 0}button.alt{background:#b45309}button.danger{background:#b91c1c}button.ok{background:#15803d}.muted{color:#6b7280;font-size:13px}.box{background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:10px 14px;margin:10px 0}.err{background:#fef2f2;border-color:#fecaca;color:#991b1b}.good{background:#f0fdf4;border-color:#bbf7d0;color:#166534}.warn{background:#fffbeb;border-color:#fde68a;color:#92400e}table{border-collapse:collapse;width:100%;font-size:13px}th,td{border:1px solid #e2e8f0;padding:6px 8px;text-align:left;vertical-align:top}th{background:#1f3864;color:#fff}pre{white-space:pre-wrap;background:#f8fafc;border:1px solid #e2e8f0;padding:10px;border-radius:6px;font-size:13px}.tag{display:inline-block;padding:2px 8px;border-radius:10px;background:#e0e7ff;color:#3730a3;font-size:12px}`;\nconst page = (title, body, head) => `<!doctype html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>${esc(title)}</title><style>${CSS}</style>${head || ''}</head><body><main><h1>${esc(title)}</h1>${body}</main></body></html>`;\n\nconst d = $input.first().json;\nconst p = safeParse($('Load Project (submit)').first().json.data, {});\nconst v = safeParse($('Load Version (submit)').first().json.data, {});\nconst tok = safeParse($('Load Review Token (submit)').first().json.data, {});\nif (v.fingerprint && v.fingerprint !== d.fresh_fingerprint) return [{json: {fail: true, code: 409, html: page('Approval refused', '<div class=\"box err\">The stored document no longer matches its fingerprint (content changed after generation). Approval refused.</div>')}}];\nconst now = nowIso();\nconst approval = {approval_id: 'AP-' + Date.now(), project_id: p.project_id, version_id: v.version_id, decision: 'approved', reviewer: d.reviewer, comments: d.comments, fingerprint: d.fresh_fingerprint, decided_at: now, approved_at: now};\nconst np = {...p, status: 'APPROVED', approval_status: 'APPROVED', approved_version_id: v.version_id, approval_timestamp: now, approved_by: d.reviewer, approved_fingerprint: d.fresh_fingerprint, status_message: '', updated_at: now, workflow_run_id: String($execution.id)};\nconst out = [rec('approval', p.project_id, String(Date.now()), approval, 'approved'), rec('project', p.project_id, '', np, 'APPROVED'), rec('reviewtoken', p.project_id, '', {...tok, status: 'used', used_at: now}, 'used')];\nreturn out.map(x => ({json: {...x, fail: false}}));\n"
+      },
+      "id": "f88cdb2d-7c85-4c57-b835-a2b32ebb9306",
+      "name": "Build Approval Records",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        6480,
+        2432
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "146d8c94-7448-57ee-bcb1-8222e605cb2b",
+              "leftValue": "={{ !$json.fail }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "1ebc0c4d-8cca-436a-a7ba-9eadc6569a6e",
+      "name": "Fingerprint OK?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        6736,
+        2432
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ $json.html }}",
+        "options": {
+          "responseCode": "={{ $json.code }}",
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/html; charset=utf-8"
+              }
+            ]
+          }
+        }
+      },
+      "id": "bca88359-1239-48fe-84bd-6f1f9cbfb63b",
+      "name": "Respond Approval Refused",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        6992,
+        2256
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "upsert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "po_store"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "record_key",
+              "keyValue": "={{ $json.record_key }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "record_key": "={{ $json.record_key }}",
+            "collection": "={{ $json.collection }}",
+            "project_id": "={{ $json.project_id }}",
+            "status": "={{ $json.status }}",
+            "run_id": "={{ $json.run_id }}",
+            "data": "={{ $json.data }}"
+          },
+          "matchingColumns": [
+            "record_key"
+          ],
+          "schema": [
+            {
+              "id": "record_key",
+              "displayName": "record_key",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "collection",
+              "displayName": "collection",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "project_id",
+              "displayName": "project_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "run_id",
+              "displayName": "run_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "data",
+              "displayName": "data",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "140e7dbf-ed49-4b2c-9cc6-fe6a33a3ff0b",
+      "name": "Save Approval",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        6992,
+        2432
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config Submit').first().json.base_url }}/webhook/po-backlog",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({project_id: $('Check Review Request').first().json.project_id, stage_token: $('Check Review Request').first().json.stage_token, version_id: $('Check Review Request').first().json.version_id}) }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "e0f824f9-939e-40e6-b876-693dacc8c2fa",
+      "name": "Trigger WF-06 Backlog Generation",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        7248,
+        2432
+      ],
+      "executeOnce": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config Submit').first().json.base_url }}/webhook/po-event",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({project_id: $('Check Review Request').first().json.project_id, stage_token: $('Check Review Request').first().json.stage_token, event: 'approved', step: 'WF-05 review', outcome: 'approved', message: 'Version ' + $('Check Review Request').first().json.version_id + ' approved by ' + $('Check Review Request').first().json.reviewer}) }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "86c30832-2682-4371-9dba-638375024abb",
+      "name": "Log Approval Event",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        7520,
+        2432
+      ],
+      "executeOnce": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst esc = s => String(s ?? '').replace(/[&<>\"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[c]));\nconst CSS = `body{font-family:Arial,Helvetica,sans-serif;background:#f4f6fa;margin:0;color:#1f2937}main{max-width:900px;margin:24px auto;background:#fff;padding:24px 32px;border-radius:10px;box-shadow:0 1px 4px rgba(0,0,0,.12)}h1{font-size:22px;color:#1f3864;margin-top:0}h2{font-size:17px;color:#1f3864;border-bottom:1px solid #e5e7eb;padding-bottom:4px}label{display:block;font-weight:bold;margin:14px 0 4px}input[type=text],textarea,select{width:100%;box-sizing:border-box;padding:8px;border:1px solid #cbd5e1;border-radius:6px;font-size:14px;font-family:inherit}textarea{min-height:130px}button,.btn{background:#1f3864;color:#fff;border:0;padding:10px 18px;border-radius:6px;font-size:14px;cursor:pointer;text-decoration:none;display:inline-block;margin:6px 6px 0 0}button.alt{background:#b45309}button.danger{background:#b91c1c}button.ok{background:#15803d}.muted{color:#6b7280;font-size:13px}.box{background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:10px 14px;margin:10px 0}.err{background:#fef2f2;border-color:#fecaca;color:#991b1b}.good{background:#f0fdf4;border-color:#bbf7d0;color:#166534}.warn{background:#fffbeb;border-color:#fde68a;color:#92400e}table{border-collapse:collapse;width:100%;font-size:13px}th,td{border:1px solid #e2e8f0;padding:6px 8px;text-align:left;vertical-align:top}th{background:#1f3864;color:#fff}pre{white-space:pre-wrap;background:#f8fafc;border:1px solid #e2e8f0;padding:10px;border-radius:6px;font-size:13px}.tag{display:inline-block;padding:2px 8px;border-radius:10px;background:#e0e7ff;color:#3730a3;font-size:12px}`;\nconst page = (title, body, head) => `<!doctype html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>${esc(title)}</title><style>${CSS}</style>${head || ''}</head><body><main><h1>${esc(title)}</h1>${body}</main></body></html>`;\n\nconst c = $('Check Review Request').first().json;\nreturn [{json: {html: page('Version approved', '<div class=\"box good\">Version <b>' + esc(c.version_id) + '</b> was approved by ' + esc(c.reviewer) + '. Backlog generation has started.</div><a class=\"btn\" href=\"po-backlog-review?pid=' + encodeURIComponent(c.project_id) + '\">Open backlog review</a> <a class=\"btn\" href=\"po-dashboard\">Dashboard</a>')}}];\n"
+      },
+      "id": "799084fc-e220-4242-bf16-8ef3d19a07de",
+      "name": "Render Approved Page",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        7776,
+        2432
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ $json.html }}",
+        "options": {
+          "responseCode": 200,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/html; charset=utf-8"
+              }
+            ]
+          }
+        }
+      },
+      "id": "be3af596-832b-474e-9e16-4cf282c1afec",
+      "name": "Respond Approved",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        8032,
+        2432
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst nowIso = () => new Date().toISOString();\nconst rid = () => Math.random().toString(36).slice(2, 8);\nconst safeParse = (s, d) => { try { return s ? JSON.parse(s) : d; } catch (e) { return d; } };\nconst rec = (collection, project_id, key, data, status) => ({record_key: collection + ':' + project_id + (key ? ':' + key : ''), collection, project_id, status: status || '', run_id: String($execution.id), data: JSON.stringify(data)});\n\nconst d = $input.first().json;\nconst p = safeParse($('Load Project (submit)').first().json.data, {});\nconst tok = safeParse($('Load Review Token (submit)').first().json.data, {});\nconst now = nowIso(); const n = Date.now();\nconst approval = {approval_id: 'AP-' + n, project_id: p.project_id, version_id: d.version_id, decision: 'changes_requested', reviewer: d.reviewer, comments: d.comments, decided_at: now};\nconst clar = {round: 100 + Math.floor(n / 1000) % 100000, questions: [{id: 'RC-' + String(n).slice(-5), question: 'Reviewer change request for version ' + d.version_id, related_requirement_ids: [], essential: true, kind: 'reviewer_change'}],\n  answers: {['RC-' + String(n).slice(-5)]: d.comments}, extra_answer_text: '', status: 'answered', created_at: now, answered_at: now, from_reviewer: d.reviewer};\nconst np = {...p, status: 'CLARIFICATION_RECEIVED', approval_status: 'NONE', status_message: 'Changes requested by ' + d.reviewer + '; requirements are being re-analysed.', updated_at: now, workflow_run_id: String($execution.id)};\nreturn [rec('approval', p.project_id, String(n), approval, 'changes_requested'), rec('clarif', p.project_id, 'rc' + n, clar, 'answered'), rec('project', p.project_id, '', np, 'CLARIFICATION_RECEIVED'), rec('reviewtoken', p.project_id, '', {...tok, status: 'closed', closed_at: now}, 'closed')].map(x => ({json: x}));\n"
+      },
+      "id": "359ad690-e2ba-4c00-8078-d8db6322e428",
+      "name": "Build Change Request Records",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        6208,
+        2592
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "upsert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "po_store"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "record_key",
+              "keyValue": "={{ $json.record_key }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "record_key": "={{ $json.record_key }}",
+            "collection": "={{ $json.collection }}",
+            "project_id": "={{ $json.project_id }}",
+            "status": "={{ $json.status }}",
+            "run_id": "={{ $json.run_id }}",
+            "data": "={{ $json.data }}"
+          },
+          "matchingColumns": [
+            "record_key"
+          ],
+          "schema": [
+            {
+              "id": "record_key",
+              "displayName": "record_key",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "collection",
+              "displayName": "collection",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "project_id",
+              "displayName": "project_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "run_id",
+              "displayName": "run_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "data",
+              "displayName": "data",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "1590056e-aa3b-4513-94d2-e0496ea09861",
+      "name": "Save Change Request",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        6480,
+        2592
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config Submit').first().json.base_url }}/webhook/po-analyze",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({project_id: $('Check Review Request').first().json.project_id, stage_token: $('Check Review Request').first().json.stage_token, reason: 'reviewer_changes'}) }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "f4424be2-435f-41b1-b21c-0c9565271505",
+      "name": "Trigger WF-02 Re-analysis (changes)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        6736,
+        2592
+      ],
+      "executeOnce": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst esc = s => String(s ?? '').replace(/[&<>\"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[c]));\nconst CSS = `body{font-family:Arial,Helvetica,sans-serif;background:#f4f6fa;margin:0;color:#1f2937}main{max-width:900px;margin:24px auto;background:#fff;padding:24px 32px;border-radius:10px;box-shadow:0 1px 4px rgba(0,0,0,.12)}h1{font-size:22px;color:#1f3864;margin-top:0}h2{font-size:17px;color:#1f3864;border-bottom:1px solid #e5e7eb;padding-bottom:4px}label{display:block;font-weight:bold;margin:14px 0 4px}input[type=text],textarea,select{width:100%;box-sizing:border-box;padding:8px;border:1px solid #cbd5e1;border-radius:6px;font-size:14px;font-family:inherit}textarea{min-height:130px}button,.btn{background:#1f3864;color:#fff;border:0;padding:10px 18px;border-radius:6px;font-size:14px;cursor:pointer;text-decoration:none;display:inline-block;margin:6px 6px 0 0}button.alt{background:#b45309}button.danger{background:#b91c1c}button.ok{background:#15803d}.muted{color:#6b7280;font-size:13px}.box{background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:10px 14px;margin:10px 0}.err{background:#fef2f2;border-color:#fecaca;color:#991b1b}.good{background:#f0fdf4;border-color:#bbf7d0;color:#166534}.warn{background:#fffbeb;border-color:#fde68a;color:#92400e}table{border-collapse:collapse;width:100%;font-size:13px}th,td{border:1px solid #e2e8f0;padding:6px 8px;text-align:left;vertical-align:top}th{background:#1f3864;color:#fff}pre{white-space:pre-wrap;background:#f8fafc;border:1px solid #e2e8f0;padding:10px;border-radius:6px;font-size:13px}.tag{display:inline-block;padding:2px 8px;border-radius:10px;background:#e0e7ff;color:#3730a3;font-size:12px}`;\nconst page = (title, body, head) => `<!doctype html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>${esc(title)}</title><style>${CSS}</style>${head || ''}</head><body><main><h1>${esc(title)}</h1>${body}</main></body></html>`;\n\nconst c = $('Check Review Request').first().json;\nreturn [{json: {html: page('Changes requested', '<div class=\"box good\">Your comments were recorded. The requirements will be re-analysed and a NEW document version will be generated and validated. Version ' + esc(c.version_id) + ' stays available but can no longer be approved.</div><a class=\"btn\" href=\"po-dashboard\">Dashboard</a>')}}];\n"
+      },
+      "id": "d1512cb6-14c3-4fc4-ac20-9ce83d092341",
+      "name": "Render Changes Page",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        6992,
+        2592
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ $json.html }}",
+        "options": {
+          "responseCode": 200,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/html; charset=utf-8"
+              }
+            ]
+          }
+        }
+      },
+      "id": "b478f40e-e271-49ce-afb8-d5d844e9f44f",
+      "name": "Respond Changes",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        7248,
+        2592
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst nowIso = () => new Date().toISOString();\nconst rid = () => Math.random().toString(36).slice(2, 8);\nconst safeParse = (s, d) => { try { return s ? JSON.parse(s) : d; } catch (e) { return d; } };\nconst rec = (collection, project_id, key, data, status) => ({record_key: collection + ':' + project_id + (key ? ':' + key : ''), collection, project_id, status: status || '', run_id: String($execution.id), data: JSON.stringify(data)});\n\nconst d = $input.first().json;\nconst p = safeParse($('Load Project (submit)').first().json.data, {});\nconst tok = safeParse($('Load Review Token (submit)').first().json.data, {});\nconst now = nowIso(); const n = Date.now();\nconst approval = {approval_id: 'AP-' + n, project_id: p.project_id, version_id: d.version_id, decision: 'rejected', reviewer: d.reviewer, comments: d.comments, decided_at: now};\nconst np = {...p, status: 'REJECTED', approval_status: 'REJECTED', status_message: 'Rejected by ' + d.reviewer + (d.comments ? ': ' + d.comments : ''), updated_at: now, workflow_run_id: String($execution.id)};\nreturn [rec('approval', p.project_id, String(n), approval, 'rejected'), rec('project', p.project_id, '', np, 'REJECTED'), rec('reviewtoken', p.project_id, '', {...tok, status: 'closed', closed_at: now}, 'closed')].map(x => ({json: x}));\n"
+      },
+      "id": "653fb9ce-850b-452c-a017-47de36f8e255",
+      "name": "Build Rejection Records",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        6208,
+        2768
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "upsert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "po_store"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "record_key",
+              "keyValue": "={{ $json.record_key }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "record_key": "={{ $json.record_key }}",
+            "collection": "={{ $json.collection }}",
+            "project_id": "={{ $json.project_id }}",
+            "status": "={{ $json.status }}",
+            "run_id": "={{ $json.run_id }}",
+            "data": "={{ $json.data }}"
+          },
+          "matchingColumns": [
+            "record_key"
+          ],
+          "schema": [
+            {
+              "id": "record_key",
+              "displayName": "record_key",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "collection",
+              "displayName": "collection",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "project_id",
+              "displayName": "project_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "run_id",
+              "displayName": "run_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "data",
+              "displayName": "data",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "330801ed-5782-44d7-9281-c3a5c36af962",
+      "name": "Save Rejection",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        6480,
+        2768
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config Submit').first().json.base_url }}/webhook/po-event",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({project_id: $('Check Review Request').first().json.project_id, stage_token: $('Check Review Request').first().json.stage_token, event: 'rejected', step: 'WF-05 review', outcome: 'rejected', message: 'Project rejected/stopped by ' + $('Check Review Request').first().json.reviewer}) }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "7c0863b5-13e1-48de-a3c4-e5f243c6ed82",
+      "name": "Log Rejection Event",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        6736,
+        2768
+      ],
+      "executeOnce": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst esc = s => String(s ?? '').replace(/[&<>\"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[c]));\nconst CSS = `body{font-family:Arial,Helvetica,sans-serif;background:#f4f6fa;margin:0;color:#1f2937}main{max-width:900px;margin:24px auto;background:#fff;padding:24px 32px;border-radius:10px;box-shadow:0 1px 4px rgba(0,0,0,.12)}h1{font-size:22px;color:#1f3864;margin-top:0}h2{font-size:17px;color:#1f3864;border-bottom:1px solid #e5e7eb;padding-bottom:4px}label{display:block;font-weight:bold;margin:14px 0 4px}input[type=text],textarea,select{width:100%;box-sizing:border-box;padding:8px;border:1px solid #cbd5e1;border-radius:6px;font-size:14px;font-family:inherit}textarea{min-height:130px}button,.btn{background:#1f3864;color:#fff;border:0;padding:10px 18px;border-radius:6px;font-size:14px;cursor:pointer;text-decoration:none;display:inline-block;margin:6px 6px 0 0}button.alt{background:#b45309}button.danger{background:#b91c1c}button.ok{background:#15803d}.muted{color:#6b7280;font-size:13px}.box{background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:10px 14px;margin:10px 0}.err{background:#fef2f2;border-color:#fecaca;color:#991b1b}.good{background:#f0fdf4;border-color:#bbf7d0;color:#166534}.warn{background:#fffbeb;border-color:#fde68a;color:#92400e}table{border-collapse:collapse;width:100%;font-size:13px}th,td{border:1px solid #e2e8f0;padding:6px 8px;text-align:left;vertical-align:top}th{background:#1f3864;color:#fff}pre{white-space:pre-wrap;background:#f8fafc;border:1px solid #e2e8f0;padding:10px;border-radius:6px;font-size:13px}.tag{display:inline-block;padding:2px 8px;border-radius:10px;background:#e0e7ff;color:#3730a3;font-size:12px}`;\nconst page = (title, body, head) => `<!doctype html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>${esc(title)}</title><style>${CSS}</style>${head || ''}</head><body><main><h1>${esc(title)}</h1>${body}</main></body></html>`;\n\nreturn [{json: {html: page('Project rejected', '<div class=\"box err\">The project was stopped. The record and decision history are kept; no backlog items will be published.</div><a class=\"btn\" href=\"po-dashboard\">Dashboard</a>')}}];\n"
+      },
+      "id": "68d44fbd-0dc4-42af-ba21-f976bb434e06",
+      "name": "Render Rejected Page",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        6992,
+        2768
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ $json.html }}",
+        "options": {
+          "responseCode": 200,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/html; charset=utf-8"
+              }
+            ]
+          }
+        }
+      },
+      "id": "d8f123d2-81c0-4797-9e40-536207fc5be8",
+      "name": "Respond Rejected",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        7248,
+        2768
+      ]
+    },
+    {
+      "parameters": {
+        "type": "SHA256",
+        "value": "={{ $json.edited_md }}",
+        "dataPropertyName": "edit_fingerprint"
+      },
+      "id": "c5ff8b85-ddba-4b1d-9a71-ce39bf22822f",
+      "name": "Fingerprint Edited Content (SHA256)",
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 1,
+      "position": [
+        6208,
+        2928
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst nowIso = () => new Date().toISOString();\nconst rid = () => Math.random().toString(36).slice(2, 8);\nconst safeParse = (s, d) => { try { return s ? JSON.parse(s) : d; } catch (e) { return d; } };\nconst rec = (collection, project_id, key, data, status) => ({record_key: collection + ':' + project_id + (key ? ':' + key : ''), collection, project_id, status: status || '', run_id: String($execution.id), data: JSON.stringify(data)});\n\nconst d = $input.first().json;\nconst p = safeParse($('Load Project (submit)').first().json.data, {});\nconst v = safeParse($('Load Version (submit)').first().json.data, {});\nconst tok = safeParse($('Load Review Token (submit)').first().json.data, {});\nconst now = nowIso(); const n = Date.now();\nconst vnum = (p.version_counter || 0) + 1; const vid = 'V-' + String(vnum).padStart(3, '0');\nconst nv = {...v, version_id: vid, version_number: vnum, content_md: d.edited_md, fingerprint: d.edit_fingerprint, source: 'reviewer_edit', parent_version_id: v.version_id, created_at: now, validation_status: 'PENDING', validation_summary: null, reviewer_edit_by: d.reviewer, revision_findings: []};\nconst approval = {approval_id: 'AP-' + n, project_id: p.project_id, version_id: d.version_id, decision: 'edited', reviewer: d.reviewer, comments: 'Saved as new version ' + vid + (d.comments ? ': ' + d.comments : ''), decided_at: now};\nconst np = {...p, status: 'VALIDATING', approval_status: 'NONE', current_version_id: vid, version_counter: vnum, revision_attempts: 0, status_message: '', updated_at: now, workflow_run_id: String($execution.id)};\nreturn [rec('docver', p.project_id, String(vnum), nv, 'PENDING'), rec('approval', p.project_id, String(n), approval, 'edited'), rec('project', p.project_id, '', np, 'VALIDATING'), rec('reviewtoken', p.project_id, '', {...tok, status: 'closed', closed_at: now}, 'closed')].map(x => ({json: {...x, _new_version: vid}}));\n"
+      },
+      "id": "3bad7e6d-963a-4bd4-893d-f74140d3b4ff",
+      "name": "Build Edited Version Records",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        6480,
+        2928
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "upsert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "po_store"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "record_key",
+              "keyValue": "={{ $json.record_key }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "record_key": "={{ $json.record_key }}",
+            "collection": "={{ $json.collection }}",
+            "project_id": "={{ $json.project_id }}",
+            "status": "={{ $json.status }}",
+            "run_id": "={{ $json.run_id }}",
+            "data": "={{ $json.data }}"
+          },
+          "matchingColumns": [
+            "record_key"
+          ],
+          "schema": [
+            {
+              "id": "record_key",
+              "displayName": "record_key",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "collection",
+              "displayName": "collection",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "project_id",
+              "displayName": "project_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "run_id",
+              "displayName": "run_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "data",
+              "displayName": "data",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "afd83172-e477-448d-9301-f08fedd16500",
+      "name": "Save Edited Version",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        6736,
+        2928
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config Submit').first().json.base_url }}/webhook/po-validate",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({project_id: $('Check Review Request').first().json.project_id, stage_token: $('Check Review Request').first().json.stage_token, version_id: $('Build Edited Version Records').first().json._new_version}) }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "bb10714b-397a-453f-b588-427ed3a85111",
+      "name": "Trigger WF-04 Validation (edit)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        6992,
+        2928
+      ],
+      "executeOnce": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst esc = s => String(s ?? '').replace(/[&<>\"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[c]));\nconst CSS = `body{font-family:Arial,Helvetica,sans-serif;background:#f4f6fa;margin:0;color:#1f2937}main{max-width:900px;margin:24px auto;background:#fff;padding:24px 32px;border-radius:10px;box-shadow:0 1px 4px rgba(0,0,0,.12)}h1{font-size:22px;color:#1f3864;margin-top:0}h2{font-size:17px;color:#1f3864;border-bottom:1px solid #e5e7eb;padding-bottom:4px}label{display:block;font-weight:bold;margin:14px 0 4px}input[type=text],textarea,select{width:100%;box-sizing:border-box;padding:8px;border:1px solid #cbd5e1;border-radius:6px;font-size:14px;font-family:inherit}textarea{min-height:130px}button,.btn{background:#1f3864;color:#fff;border:0;padding:10px 18px;border-radius:6px;font-size:14px;cursor:pointer;text-decoration:none;display:inline-block;margin:6px 6px 0 0}button.alt{background:#b45309}button.danger{background:#b91c1c}button.ok{background:#15803d}.muted{color:#6b7280;font-size:13px}.box{background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:10px 14px;margin:10px 0}.err{background:#fef2f2;border-color:#fecaca;color:#991b1b}.good{background:#f0fdf4;border-color:#bbf7d0;color:#166534}.warn{background:#fffbeb;border-color:#fde68a;color:#92400e}table{border-collapse:collapse;width:100%;font-size:13px}th,td{border:1px solid #e2e8f0;padding:6px 8px;text-align:left;vertical-align:top}th{background:#1f3864;color:#fff}pre{white-space:pre-wrap;background:#f8fafc;border:1px solid #e2e8f0;padding:10px;border-radius:6px;font-size:13px}.tag{display:inline-block;padding:2px 8px;border-radius:10px;background:#e0e7ff;color:#3730a3;font-size:12px}`;\nconst page = (title, body, head) => `<!doctype html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>${esc(title)}</title><style>${CSS}</style>${head || ''}</head><body><main><h1>${esc(title)}</h1>${body}</main></body></html>`;\n\nconst v = $('Build Edited Version Records').first().json._new_version;\nreturn [{json: {html: page('Edits saved as a new version', '<div class=\"box good\">Saved as version <b>' + esc(v) + '</b>. It is being validated; any earlier approval does NOT apply to this version.</div><a class=\"btn\" href=\"po-dashboard\">Dashboard</a>')}}];\n"
+      },
+      "id": "9d2d023d-7743-43dd-bed8-82eb37c6f41a",
+      "name": "Render Edit Saved Page",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        7248,
+        2928
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ $json.html }}",
+        "options": {
+          "responseCode": 200,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/html; charset=utf-8"
+              }
+            ]
+          }
+        }
+      },
+      "id": "1b72ea6c-b2c4-4ae7-b8d1-e8c187143394",
+      "name": "Respond Edit Saved",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        7520,
+        2928
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook Review Page": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Load Project (page)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Project (page)": {
+      "main": [
+        [
+          {
+            "node": "Load Version (page)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Version (page)": {
+      "main": [
+        [
+          {
+            "node": "Load Validation (page)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Validation (page)": {
+      "main": [
+        [
+          {
+            "node": "Load Review Token (page)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Review Token (page)": {
+      "main": [
+        [
+          {
+            "node": "Load Decision History (page)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Decision History (page)": {
+      "main": [
+        [
+          {
+            "node": "Render Review Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Render Review Page": {
+      "main": [
+        [
+          {
+            "node": "Respond Review Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook Review Submit": {
+      "main": [
+        [
+          {
+            "node": "Config Submit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config Submit": {
+      "main": [
+        [
+          {
+            "node": "Load Project (submit)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Project (submit)": {
+      "main": [
+        [
+          {
+            "node": "Load Version (submit)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Version (submit)": {
+      "main": [
+        [
+          {
+            "node": "Load Validation (submit)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Validation (submit)": {
+      "main": [
+        [
+          {
+            "node": "Load Review Token (submit)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Review Token (submit)": {
+      "main": [
+        [
+          {
+            "node": "Check Review Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Review Request": {
+      "main": [
+        [
+          {
+            "node": "Route Decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route Decision": {
+      "main": [
+        [
+          {
+            "node": "Respond Review Error",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Fingerprint Approved Content (SHA256)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Change Request Records",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Rejection Records",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Fingerprint Edited Content (SHA256)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fingerprint Approved Content (SHA256)": {
+      "main": [
+        [
+          {
+            "node": "Build Approval Records",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Approval Records": {
+      "main": [
+        [
+          {
+            "node": "Fingerprint OK?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fingerprint OK?": {
+      "main": [
+        [
+          {
+            "node": "Save Approval",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond Approval Refused",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Approval": {
+      "main": [
+        [
+          {
+            "node": "Trigger WF-06 Backlog Generation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Trigger WF-06 Backlog Generation": {
+      "main": [
+        [
+          {
+            "node": "Log Approval Event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Approval Event": {
+      "main": [
+        [
+          {
+            "node": "Render Approved Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Render Approved Page": {
+      "main": [
+        [
+          {
+            "node": "Respond Approved",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Change Request Records": {
+      "main": [
+        [
+          {
+            "node": "Save Change Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Change Request": {
+      "main": [
+        [
+          {
+            "node": "Trigger WF-02 Re-analysis (changes)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Trigger WF-02 Re-analysis (changes)": {
+      "main": [
+        [
+          {
+            "node": "Render Changes Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Render Changes Page": {
+      "main": [
+        [
+          {
+            "node": "Respond Changes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Rejection Records": {
+      "main": [
+        [
+          {
+            "node": "Save Rejection",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Rejection": {
+      "main": [
+        [
+          {
+            "node": "Log Rejection Event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Rejection Event": {
+      "main": [
+        [
+          {
+            "node": "Render Rejected Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Render Rejected Page": {
+      "main": [
+        [
+          {
+            "node": "Respond Rejected",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fingerprint Edited Content (SHA256)": {
+      "main": [
+        [
+          {
+            "node": "Build Edited Version Records",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Edited Version Records": {
+      "main": [
+        [
+          {
+            "node": "Save Edited Version",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Edited Version": {
+      "main": [
+        [
+          {
+            "node": "Trigger WF-04 Validation (edit)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Trigger WF-04 Validation (edit)": {
+      "main": [
+        [
+          {
+            "node": "Render Edit Saved Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Render Edit Saved Page": {
+      "main": [
+        [
+          {
+            "node": "Respond Edit Saved",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false,
+    "timeSavedMode": "fixed",
+    "errorWorkflow": "iZ0s0OJOS36lZiZu",
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "versionId": "8e9ae366-2cb0-41a6-b018-ab95e0e0806e",
+  "meta": {
+    "instanceId": "606e249e373dd9165dbb5c0d25c61517118a3861cf55e596dedff9a957f9a2d1"
+  },
+  "nodeGroups": [],
+  "id": "y58W8fUerVTOLbB7",
+  "tags": []
+}

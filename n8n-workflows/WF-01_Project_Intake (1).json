@@ -1,0 +1,1628 @@
+{
+  "name": "WF-01_Project_Intake",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## WF-01 Project Intake\n**Pages:** `GET /webhook/po-intake` (form: text / document / audio), `POST po-intake-submit`, `GET po-transcript` + `POST po-transcript-submit` (review/correct a transcript).\nValidates input, extracts text (PDF, DOCX, TXT/MD) or transcribes audio (Whisper), normalizes everything into ONE brief schema, creates the project + tokens, saves to Data Table `po_store`, then triggers WF-02 (`po-analyze`).\n**Credential:** OpenAI API on node 'Transcribe Audio (Whisper)'.\n**Edit `Config`** if your n8n is not at http://localhost:5678.",
+        "height": 490,
+        "width": 1540,
+        "color": 4
+      },
+      "id": "b5445311-4ca6-4e57-9d44-bd681b85a037",
+      "name": "Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        7984,
+        3120
+      ]
+    },
+    {
+      "parameters": {
+        "path": "po-intake",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "d9cc8b60-4351-49f0-b292-cc997fbc6f24",
+      "name": "Webhook Intake Page",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        7984,
+        3472
+      ],
+      "webhookId": "24e32d14-54c0-5fbe-ba2a-9ec77a10d5a2"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst esc = s => String(s ?? '').replace(/[&<>\"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[c]));\nconst CSS = `body{font-family:Arial,Helvetica,sans-serif;background:#f4f6fa;margin:0;color:#1f2937}main{max-width:900px;margin:24px auto;background:#fff;padding:24px 32px;border-radius:10px;box-shadow:0 1px 4px rgba(0,0,0,.12)}h1{font-size:22px;color:#1f3864;margin-top:0}h2{font-size:17px;color:#1f3864;border-bottom:1px solid #e5e7eb;padding-bottom:4px}label{display:block;font-weight:bold;margin:14px 0 4px}input[type=text],textarea,select{width:100%;box-sizing:border-box;padding:8px;border:1px solid #cbd5e1;border-radius:6px;font-size:14px;font-family:inherit}textarea{min-height:130px}button,.btn{background:#1f3864;color:#fff;border:0;padding:10px 18px;border-radius:6px;font-size:14px;cursor:pointer;text-decoration:none;display:inline-block;margin:6px 6px 0 0}button.alt{background:#b45309}button.danger{background:#b91c1c}button.ok{background:#15803d}.muted{color:#6b7280;font-size:13px}.box{background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:10px 14px;margin:10px 0}.err{background:#fef2f2;border-color:#fecaca;color:#991b1b}.good{background:#f0fdf4;border-color:#bbf7d0;color:#166534}.warn{background:#fffbeb;border-color:#fde68a;color:#92400e}table{border-collapse:collapse;width:100%;font-size:13px}th,td{border:1px solid #e2e8f0;padding:6px 8px;text-align:left;vertical-align:top}th{background:#1f3864;color:#fff}pre{white-space:pre-wrap;background:#f8fafc;border:1px solid #e2e8f0;padding:10px;border-radius:6px;font-size:13px}.tag{display:inline-block;padding:2px 8px;border-radius:10px;background:#e0e7ff;color:#3730a3;font-size:12px}`;\nconst page = (title, body, head) => `<!doctype html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>${esc(title)}</title><style>${CSS}</style>${head || ''}</head><body><main><h1>${esc(title)}</h1>${body}</main></body></html>`;\n\nconst body = `\n<p class=\"muted\">Describe your project in your own words. The more detail you give (users, goals, main features), the fewer questions the AI will need to ask.</p>\n<form method=\"post\" action=\"po-intake-submit\" enctype=\"multipart/form-data\">\n<label>Project name *</label><input type=\"text\" name=\"project_name\" maxlength=\"120\" required>\n<label>Your name / email (optional)</label><input type=\"text\" name=\"requester\" maxlength=\"120\">\n<label>Project brief *</label>\n<textarea name=\"brief_text\" required placeholder=\"Describe the product, users, goals and expected features...\"></textarea>\n<br><button type=\"submit\">Submit brief</button>\n</form>`;\nreturn [{json: {html: page('AI Product Owner - Submit a project brief', body)}}];\n"
+      },
+      "id": "253ce9ab-a95c-44f8-9e39-34f79b95e03b",
+      "name": "Render Intake Form",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        8256,
+        3472
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ $json.html }}",
+        "options": {
+          "responseCode": 200,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/html; charset=utf-8"
+              }
+            ]
+          }
+        }
+      },
+      "id": "2a48ec58-87f0-4e35-b95a-01c28155f1b3",
+      "name": "Respond Intake Page",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        8512,
+        3472
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "po-intake-submit",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "6192c4b6-d903-4778-8269-554fe3692279",
+      "name": "Webhook Intake Submit",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        7984,
+        3808
+      ],
+      "webhookId": "00269649-91ea-5f62-aca8-7bce476c822f"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "d6282310-b76a-5603-bcf7-54c1396ff53a",
+              "name": "base_url",
+              "value": "http://localhost:5678",
+              "type": "string"
+            },
+            {
+              "id": "8fef1c37-dccd-563e-9af4-c5406341b80b",
+              "name": "openai_base_url",
+              "value": "https://api.groq.com/openai/v1",
+              "type": "string"
+            },
+            {
+              "id": "3edb6710-a43b-5d54-8a96-f3923250b5d8",
+              "name": "max_doc_mb",
+              "value": 10,
+              "type": "number"
+            },
+            {
+              "id": "0f9823f2-52c0-5d99-8455-ebe487fdf352",
+              "name": "max_audio_mb",
+              "value": 25,
+              "type": "number"
+            },
+            {
+              "id": "197ec321-89ca-52e5-89f9-4505438f95f5",
+              "name": "min_brief_chars",
+              "value": 20,
+              "type": "number"
+            },
+            {
+              "id": "434256df-fc4d-57b5-bd6c-b6f84e2776c3",
+              "name": "max_brief_chars",
+              "value": 60000,
+              "type": "number"
+            },
+            {
+              "id": "c06291af-b01a-5d3c-a365-8a3d85982e31",
+              "name": "low_confidence_logprob",
+              "value": -1,
+              "type": "number"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "10253527-f13d-4d63-9f7f-8af9dbbda7af",
+      "name": "Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        8256,
+        3808
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst item = $input.first();\nconst body = item.json.body || {};\nconst cfg = $('Config').first().json;\nconst errors = [];\nconst name = String(body.project_name || '').trim();\nif (!name) errors.push('Project name is required.');\nif (name.length > 120) errors.push('Project name is too long (max 120 characters).');\nconst text = String(body.brief_text || '').trim();\nconst binary = item.binary || {};\nconst files = {};\nfor (const key of ['document', 'audio']) {\n  if (binary[key]) {\n    const buf = await this.helpers.getBinaryDataBuffer(0, key);\n    if (buf.length > 0) files[key] = {name: String(binary[key].fileName || key), size: buf.length};\n  }\n}\nconst present = [text.length > 0, !!files.document, !!files.audio].filter(Boolean).length;\nif (present === 0) errors.push('The brief is empty. Type a brief, upload a document, or provide a voice recording.');\nif (present > 1) errors.push('Please provide only ONE input: text, document, or audio.');\nlet input_type = text ? 'text' : (files.document ? 'document' : (files.audio ? 'audio' : 'none'));\nif (present > 1) input_type = 'none';\nlet f = files.document || files.audio || null, ext = '';\nif (f) ext = (f.name.split('.').pop() || '').toLowerCase();\nif (input_type === 'text') {\n  if (text.length < cfg.min_brief_chars) errors.push('The brief is too short (minimum ' + cfg.min_brief_chars + ' characters).');\n  if (text.length > cfg.max_brief_chars) errors.push('The brief is too long (maximum ' + cfg.max_brief_chars + ' characters).');\n}\nif (input_type === 'document') {\n  if (!['pdf', 'docx', 'txt', 'md'].includes(ext)) errors.push('Unsupported document type \".' + ext + '\". Supported: PDF, DOCX, TXT, MD.');\n  if (f.size > cfg.max_doc_mb * 1024 * 1024) errors.push('Document is larger than ' + cfg.max_doc_mb + ' MB.');\n}\nif (input_type === 'audio') {\n  if (!['mp3', 'wav', 'm4a', 'webm', 'ogg', 'oga', 'flac', 'mp4', 'mpeg', 'mpga'].includes(ext)) errors.push('Unsupported audio type \".' + ext + '\". Supported: mp3, wav, m4a, webm, ogg, flac, mp4.');\n  if (f.size > cfg.max_audio_mb * 1024 * 1024) errors.push('Audio is larger than ' + cfg.max_audio_mb + ' MB.');\n}\nreturn [{json: {valid: errors.length === 0, errors, input_type, project_name: name, requester: String(body.requester || '').trim().slice(0, 120),\n  brief_text: text, file_name: f ? f.name : '', file_ext: ext, file_size: f ? f.size : 0}, binary: item.binary}];\n"
+      },
+      "id": "90bf13df-d8ab-4704-a8cf-dea51bcd3c92",
+      "name": "Validate Input",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        8512,
+        3808
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "b19a6c48-1854-5764-9472-11e448acee3b",
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "ce079c3e-313f-4e35-a3ba-6df8a5cc2ee5",
+      "name": "Input Valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        8768,
+        3808
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst esc = s => String(s ?? '').replace(/[&<>\"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[c]));\nconst CSS = `body{font-family:Arial,Helvetica,sans-serif;background:#f4f6fa;margin:0;color:#1f2937}main{max-width:900px;margin:24px auto;background:#fff;padding:24px 32px;border-radius:10px;box-shadow:0 1px 4px rgba(0,0,0,.12)}h1{font-size:22px;color:#1f3864;margin-top:0}h2{font-size:17px;color:#1f3864;border-bottom:1px solid #e5e7eb;padding-bottom:4px}label{display:block;font-weight:bold;margin:14px 0 4px}input[type=text],textarea,select{width:100%;box-sizing:border-box;padding:8px;border:1px solid #cbd5e1;border-radius:6px;font-size:14px;font-family:inherit}textarea{min-height:130px}button,.btn{background:#1f3864;color:#fff;border:0;padding:10px 18px;border-radius:6px;font-size:14px;cursor:pointer;text-decoration:none;display:inline-block;margin:6px 6px 0 0}button.alt{background:#b45309}button.danger{background:#b91c1c}button.ok{background:#15803d}.muted{color:#6b7280;font-size:13px}.box{background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:10px 14px;margin:10px 0}.err{background:#fef2f2;border-color:#fecaca;color:#991b1b}.good{background:#f0fdf4;border-color:#bbf7d0;color:#166534}.warn{background:#fffbeb;border-color:#fde68a;color:#92400e}table{border-collapse:collapse;width:100%;font-size:13px}th,td{border:1px solid #e2e8f0;padding:6px 8px;text-align:left;vertical-align:top}th{background:#1f3864;color:#fff}pre{white-space:pre-wrap;background:#f8fafc;border:1px solid #e2e8f0;padding:10px;border-radius:6px;font-size:13px}.tag{display:inline-block;padding:2px 8px;border-radius:10px;background:#e0e7ff;color:#3730a3;font-size:12px}`;\nconst page = (title, body, head) => `<!doctype html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>${esc(title)}</title><style>${CSS}</style>${head || ''}</head><body><main><h1>${esc(title)}</h1>${body}</main></body></html>`;\n\nconst e = $input.first().json.errors || [];\nreturn [{json: {html: page('Input not accepted', '<div class=\"box err\"><ul>' + e.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul></div><a class=\"btn\" href=\"po-intake\">Back to the form</a>')}}];\n"
+      },
+      "id": "918f6a5d-7902-4e64-893d-fcb63b5f3e4e",
+      "name": "Render Validation Error",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        9024,
+        3984
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ $json.html }}",
+        "options": {
+          "responseCode": 400,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/html; charset=utf-8"
+              }
+            ]
+          }
+        }
+      },
+      "id": "f29182d7-0e4c-46f9-ae3f-e04149183188",
+      "name": "Respond Validation Error",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        9296,
+        3984
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "expression",
+        "numberOutputs": 3,
+        "output": "={{ $json.input_type === 'text' ? 0 : ($json.input_type === 'document' ? 1 : 2) }}"
+      },
+      "id": "66355973-24f5-421b-8776-31278790e4f9",
+      "name": "Route by Input Type",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        9024,
+        3808
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "expression",
+        "numberOutputs": 3,
+        "output": "={{ $json.file_ext === 'pdf' ? 0 : ($json.file_ext === 'docx' ? 1 : 2) }}"
+      },
+      "id": "67bf5a30-cc19-4420-bdc3-1ee853766005",
+      "name": "Route by File Type",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        9296,
+        3632
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "pdf",
+        "binaryPropertyName": "document",
+        "options": {}
+      },
+      "id": "4c7f2475-ee11-45bf-9f82-6e81e697461d",
+      "name": "Extract PDF Text",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.1,
+      "position": [
+        9552,
+        3472
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst it = $input.first();\nconst b = {...it.binary};\nb.document = {...b.document, fileName: 'document.zip', fileExtension: 'zip', mimeType: 'application/zip'};\nreturn [{json: it.json, binary: b}];\n"
+      },
+      "id": "6c36c849-1c3b-4e5d-a045-58eee771b4a0",
+      "name": "Mark DOCX as ZIP",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        9552,
+        3632
+      ]
+    },
+    {
+      "parameters": {
+        "binaryPropertyName": "document"
+      },
+      "id": "5ad2de3c-202d-4718-a49b-13a66b92e403",
+      "name": "Unzip DOCX",
+      "type": "n8n-nodes-base.compression",
+      "typeVersion": 1.1,
+      "position": [
+        9312,
+        3456
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst it = $input.first();\nif (it.json.error || !it.binary) return [{json: {error: 'DOCX could not be opened (corrupt or not a DOCX file).'}}];\nlet xml = null;\nfor (const k of Object.keys(it.binary)) {\n  const bm = it.binary[k]; if (((bm.directory ? bm.directory + '/' : '') + (bm.fileName || '')) === 'word/document.xml') { xml = (await this.helpers.getBinaryDataBuffer(0, k)).toString('utf8'); break; }\n}\nif (xml === null) return [{json: {error: 'DOCX does not contain word/document.xml.'}}];\nconst text = xml.replace(/<w:tab\\/>/g, '\\t').replace(/<\\/w:p>/g, '\\n').replace(/<w:br\\/>/g, '\\n').replace(/<[^>]+>/g, '')\n  .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '\"').replace(/&apos;/g, \"'\").replace(/&amp;/g, '&');\nreturn [{json: {extracted_text: text}}];\n"
+      },
+      "id": "bcf79f01-07c8-4b30-8ef5-59c50ae67d89",
+      "name": "Extract DOCX Text",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        9808,
+        3632
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst buf = await this.helpers.getBinaryDataBuffer(0, 'document');\nreturn [{json: {extracted_text: buf.toString('utf8')}}];\n"
+      },
+      "id": "76323aeb-2ef8-46cb-82cd-eba6c96e7b7c",
+      "name": "Read Plain Text File",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        9552,
+        3808
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.openai_base_url }}/audio/transcriptions",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "openAiApi",
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "parameterType": "formBinaryData",
+              "name": "file",
+              "inputDataFieldName": "audio"
+            },
+            {
+              "name": "model",
+              "value": "whisper-1"
+            },
+            {
+              "name": "response_format",
+              "value": "verbose_json"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 180000
+        }
+      },
+      "id": "ae117f94-d55f-49e1-96ab-a8c5d3c05e63",
+      "name": "Transcribe Audio (Whisper)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        9296,
+        4144
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "credentials": {
+        "openAiApi": {
+          "id": "vZ3hKOsCAah7UX8g",
+          "name": "OpenAI account 2"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "action": "generate",
+        "dataPropertyName": "client_token",
+        "encodingType": "hex"
+      },
+      "id": "0d393e26-0ab8-4bd8-b9ef-0b96737d4acf",
+      "name": "Generate Client Token",
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 1,
+      "position": [
+        9552,
+        3984
+      ]
+    },
+    {
+      "parameters": {
+        "action": "generate",
+        "dataPropertyName": "stage_token",
+        "encodingType": "hex"
+      },
+      "id": "ba09d064-c2e1-4edc-ae5f-abc2806b7a48",
+      "name": "Generate Stage Token",
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 1,
+      "position": [
+        9808,
+        3984
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst nowIso = () => new Date().toISOString();\nconst rid = () => Math.random().toString(36).slice(2, 8);\nconst safeParse = (s, d) => { try { return s ? JSON.parse(s) : d; } catch (e) { return d; } };\nconst rec = (collection, project_id, key, data, status) => ({record_key: collection + ':' + project_id + (key ? ':' + key : ''), collection, project_id, status: status || '', run_id: String($execution.id), data: JSON.stringify(data)});\n\nconst v = $('Validate Input').first().json;\nconst cfg = $('Config').first().json;\nconst r = $input.first().json;\nconst now = nowIso();\nconst pid = 'PO-' + now.slice(0, 10).replace(/-/g, '') + '-' + rid();\nconst client_token = r.client_token, stage_token = r.stage_token;\nlet status = 'SUBMITTED', text = '', transcript = null, tstatus = 'not_applicable', conf = null, warn = '';\nif (v.input_type === 'text') { text = v.brief_text; }\nelse if (v.input_type === 'document') {\n  text = String(r.extracted_text !== undefined ? r.extracted_text : (r.text || '')).replace(/\\r/g, '').trim();\n  if (r.error || !text) { status = 'INPUT_REJECTED'; warn = 'No readable text could be extracted from the document' + (r.error ? ' (' + (r.error.message || r.error) + ')' : '') + '. Scanned/image-only files are not supported.'; }\n} else {\n  tstatus = 'ok';\n  if (r.error || !r.text) { status = 'TRANSCRIPTION_FAILED'; tstatus = 'failed'; warn = 'Transcription failed: ' + String((r.error && (r.error.message || r.error)) || 'empty transcript').slice(0, 200); }\n  else {\n    transcript = String(r.text).trim();\n    if (!transcript) { status = 'TRANSCRIPTION_FAILED'; tstatus = 'empty'; warn = 'The transcript is empty. Please retry with a clearer recording or type the brief.'; }\n    else {\n      const segs = Array.isArray(r.segments) ? r.segments : [];\n      if (segs.length) {\n        const avg = segs.reduce((a, s) => a + (typeof s.avg_logprob === 'number' ? s.avg_logprob : 0), 0) / segs.length;\n        const ns = segs.reduce((a, s) => a + (typeof s.no_speech_prob === 'number' ? s.no_speech_prob : 0), 0) / segs.length;\n        conf = {avg_logprob: Math.round(avg * 1000) / 1000, no_speech_prob: Math.round(ns * 1000) / 1000};\n        if (avg < cfg.low_confidence_logprob || ns > 0.6) { tstatus = 'low_confidence'; status = 'TRANSCRIPT_REVIEW'; warn = 'The transcript has low confidence. Please review and correct it before analysis starts.'; }\n      }\n      if (transcript.length < cfg.min_brief_chars) { tstatus = 'too_short'; status = 'TRANSCRIPT_REVIEW'; warn = 'The transcript is very short. Please review it.'; }\n      text = transcript;\n    }\n  }\n}\nlet truncated = false;\nif (text.length > cfg.max_brief_chars) { text = text.slice(0, cfg.max_brief_chars); truncated = true; }\nconst brief = {normalized_text: text, input_type: v.input_type, truncated,\n  original_source_reference: v.input_type === 'text' ? 'typed-text' : (v.file_name + ' (' + v.file_size + ' bytes)'),\n  source_file_name: v.file_name, transcript_text: transcript, transcription_status: tstatus, transcription_confidence: conf,\n  brief_version: 1, created_at: now};\nconst project = {project_id: pid, project_name: v.project_name, requester: v.requester, owner: v.requester || 'unassigned', status, status_message: warn,\n  input_type: v.input_type, created_at: now, updated_at: now, current_version_id: null, approved_version_id: null, approval_status: 'NONE',\n  client_token, stage_token, clarification_round: 0, revision_attempts: 0, workflow_run_id: String($execution.id)};\nconst records = [rec('project', pid, '', project, status), rec('brief', pid, '', brief, status)];\nreturn records.map(x => ({json: {...x, _meta: {project_id: pid, status, warn, client_token, stage_token, input_type: v.input_type}}}));\n"
+      },
+      "id": "e5cb69cb-c6b4-4b70-a9df-58c3e0115917",
+      "name": "Normalize Brief and Create Project",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        9920,
+        3840
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "upsert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "po_store"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "record_key",
+              "keyValue": "={{ $json.record_key }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "record_key": "={{ $json.record_key }}",
+            "collection": "={{ $json.collection }}",
+            "project_id": "={{ $json.project_id }}",
+            "status": "={{ $json.status }}",
+            "run_id": "={{ $json.run_id }}",
+            "data": "={{ $json.data }}"
+          },
+          "matchingColumns": [
+            "record_key"
+          ],
+          "schema": [
+            {
+              "id": "record_key",
+              "displayName": "record_key",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "collection",
+              "displayName": "collection",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "project_id",
+              "displayName": "project_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "run_id",
+              "displayName": "run_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "data",
+              "displayName": "data",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "83d36524-15f3-4c73-b2d8-525d90f4130b",
+      "name": "Save Project and Brief",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        10064,
+        3984
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst m = $('Normalize Brief and Create Project').first().json._meta;\nreturn [{json: {...m, start_analysis: m.status === 'SUBMITTED'}}];\n"
+      },
+      "id": "7ea052dc-7c4b-4e47-93ef-d5e5e5de492d",
+      "name": "Pick Result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        10336,
+        3984
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "e706f19b-8a08-50da-9b8d-ec1e79f00146",
+              "leftValue": "={{ $json.start_analysis }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "b0c0406e-ba85-4b2a-baeb-058b4e2ae72a",
+      "name": "Start Analysis?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        10592,
+        3984
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.base_url }}/webhook/po-analyze",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({project_id: $json.project_id, stage_token: $json.stage_token, reason: 'intake'}) }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "cc74dd89-7f27-4ec9-8c50-d5585f8975c8",
+      "name": "Trigger WF-02 Analysis",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        10848,
+        3808
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.base_url }}/webhook/po-event",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({project_id: $('Pick Result').first().json.project_id, stage_token: $('Pick Result').first().json.stage_token, event: 'intake', step: 'WF-01 intake', outcome: $('Pick Result').first().json.status, message: 'Brief received (' + $('Pick Result').first().json.input_type + '): ' + $('Pick Result').first().json.status}) }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "894de406-ad4b-41c8-a6f7-e2a2f243a650",
+      "name": "Log Intake Event",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        11104,
+        3984
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst esc = s => String(s ?? '').replace(/[&<>\"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[c]));\nconst CSS = `body{font-family:Arial,Helvetica,sans-serif;background:#f4f6fa;margin:0;color:#1f2937}main{max-width:900px;margin:24px auto;background:#fff;padding:24px 32px;border-radius:10px;box-shadow:0 1px 4px rgba(0,0,0,.12)}h1{font-size:22px;color:#1f3864;margin-top:0}h2{font-size:17px;color:#1f3864;border-bottom:1px solid #e5e7eb;padding-bottom:4px}label{display:block;font-weight:bold;margin:14px 0 4px}input[type=text],textarea,select{width:100%;box-sizing:border-box;padding:8px;border:1px solid #cbd5e1;border-radius:6px;font-size:14px;font-family:inherit}textarea{min-height:130px}button,.btn{background:#1f3864;color:#fff;border:0;padding:10px 18px;border-radius:6px;font-size:14px;cursor:pointer;text-decoration:none;display:inline-block;margin:6px 6px 0 0}button.alt{background:#b45309}button.danger{background:#b91c1c}button.ok{background:#15803d}.muted{color:#6b7280;font-size:13px}.box{background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:10px 14px;margin:10px 0}.err{background:#fef2f2;border-color:#fecaca;color:#991b1b}.good{background:#f0fdf4;border-color:#bbf7d0;color:#166534}.warn{background:#fffbeb;border-color:#fde68a;color:#92400e}table{border-collapse:collapse;width:100%;font-size:13px}th,td{border:1px solid #e2e8f0;padding:6px 8px;text-align:left;vertical-align:top}th{background:#1f3864;color:#fff}pre{white-space:pre-wrap;background:#f8fafc;border:1px solid #e2e8f0;padding:10px;border-radius:6px;font-size:13px}.tag{display:inline-block;padding:2px 8px;border-radius:10px;background:#e0e7ff;color:#3730a3;font-size:12px}`;\nconst page = (title, body, head) => `<!doctype html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>${esc(title)}</title><style>${CSS}</style>${head || ''}</head><body><main><h1>${esc(title)}</h1>${body}</main></body></html>`;\n\nconst m = $('Pick Result').first().json;\nconst q = 'pid=' + encodeURIComponent(m.project_id) + '&t=' + encodeURIComponent(m.client_token);\nlet body = '<div class=\"box good\">Project <b>' + esc(m.project_id) + '</b> created. Status: <span class=\"tag\">' + esc(m.status) + '</span></div>';\nif (m.status === 'SUBMITTED') body += '<p>Your brief was accepted and analysis has started. If more information is needed you will be asked clarification questions on the status page.</p>';\nif (m.status === 'TRANSCRIPT_REVIEW') body += '<div class=\"box warn\">' + esc(m.warn) + '</div><a class=\"btn\" href=\"po-transcript?' + q + '\">Review / correct the transcript</a>';\nif (m.status === 'TRANSCRIPTION_FAILED') body += '<div class=\"box err\">' + esc(m.warn) + '</div><a class=\"btn\" href=\"po-transcript?' + q + '\">Type the brief manually</a> <a class=\"btn alt\" href=\"po-intake\">Upload another recording</a>';\nif (m.status === 'INPUT_REJECTED') body += '<div class=\"box err\">' + esc(m.warn) + '</div><a class=\"btn\" href=\"po-intake\">Try again</a>';\nbody += '<p><a class=\"btn\" href=\"po-status?' + q + '\">Open project status page</a></p><p class=\"muted\">Keep the status page link: it is the only way to follow this project.</p>';\nreturn [{json: {html: page('Brief received', body)}}];\n"
+      },
+      "id": "755b2252-84b3-4049-b4ac-5f01480114dd",
+      "name": "Render Result Page",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        11376,
+        3984
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ $json.html }}",
+        "options": {
+          "responseCode": 200,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/html; charset=utf-8"
+              }
+            ]
+          }
+        }
+      },
+      "id": "d44318d5-4c56-4c2c-a346-c4a28932f4c5",
+      "name": "Respond Result Page",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        11632,
+        3984
+      ]
+    },
+    {
+      "parameters": {
+        "path": "po-transcript",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "3125b5ce-0e6b-4470-a1e4-abc7719a531d",
+      "name": "Webhook Transcript Page",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        7984,
+        4480
+      ],
+      "webhookId": "cbfa9e7c-08d5-572e-b6db-94521c331b2d"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "b7d824b9-669a-5de2-ae9a-342267d2bb32",
+              "name": "base_url",
+              "value": "http://localhost:5678",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "19beb9c0-19e6-4092-a5f2-3229467681c1",
+      "name": "Config Transcript",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        8256,
+        4480
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "po_store"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "record_key",
+              "keyValue": "=project:{{ $('Webhook Transcript Page').first().json.query.pid }}"
+            }
+          ]
+        },
+        "returnAll": true
+      },
+      "id": "be418122-47ec-4864-9e7c-e988c6aca38f",
+      "name": "Load Project (page)",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        8512,
+        4480
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "po_store"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "record_key",
+              "keyValue": "=brief:{{ $('Webhook Transcript Page').first().json.query.pid }}"
+            }
+          ]
+        },
+        "returnAll": true
+      },
+      "id": "b16e2584-81fb-4bc3-bcad-5d2ab444787e",
+      "name": "Load Brief (page)",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        8768,
+        4480
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst esc = s => String(s ?? '').replace(/[&<>\"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[c]));\nconst CSS = `body{font-family:Arial,Helvetica,sans-serif;background:#f4f6fa;margin:0;color:#1f2937}main{max-width:900px;margin:24px auto;background:#fff;padding:24px 32px;border-radius:10px;box-shadow:0 1px 4px rgba(0,0,0,.12)}h1{font-size:22px;color:#1f3864;margin-top:0}h2{font-size:17px;color:#1f3864;border-bottom:1px solid #e5e7eb;padding-bottom:4px}label{display:block;font-weight:bold;margin:14px 0 4px}input[type=text],textarea,select{width:100%;box-sizing:border-box;padding:8px;border:1px solid #cbd5e1;border-radius:6px;font-size:14px;font-family:inherit}textarea{min-height:130px}button,.btn{background:#1f3864;color:#fff;border:0;padding:10px 18px;border-radius:6px;font-size:14px;cursor:pointer;text-decoration:none;display:inline-block;margin:6px 6px 0 0}button.alt{background:#b45309}button.danger{background:#b91c1c}button.ok{background:#15803d}.muted{color:#6b7280;font-size:13px}.box{background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:10px 14px;margin:10px 0}.err{background:#fef2f2;border-color:#fecaca;color:#991b1b}.good{background:#f0fdf4;border-color:#bbf7d0;color:#166534}.warn{background:#fffbeb;border-color:#fde68a;color:#92400e}table{border-collapse:collapse;width:100%;font-size:13px}th,td{border:1px solid #e2e8f0;padding:6px 8px;text-align:left;vertical-align:top}th{background:#1f3864;color:#fff}pre{white-space:pre-wrap;background:#f8fafc;border:1px solid #e2e8f0;padding:10px;border-radius:6px;font-size:13px}.tag{display:inline-block;padding:2px 8px;border-radius:10px;background:#e0e7ff;color:#3730a3;font-size:12px}`;\nconst page = (title, body, head) => `<!doctype html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>${esc(title)}</title><style>${CSS}</style>${head || ''}</head><body><main><h1>${esc(title)}</h1>${body}</main></body></html>`;\n\nconst nowIso = () => new Date().toISOString();\nconst rid = () => Math.random().toString(36).slice(2, 8);\nconst safeParse = (s, d) => { try { return s ? JSON.parse(s) : d; } catch (e) { return d; } };\nconst rec = (collection, project_id, key, data, status) => ({record_key: collection + ':' + project_id + (key ? ':' + key : ''), collection, project_id, status: status || '', run_id: String($execution.id), data: JSON.stringify(data)});\n\nconst q = $('Webhook Transcript Page').first().json.query || {};\nconst p = safeParse($('Load Project (page)').first().json.data, null);\nconst b = safeParse($('Load Brief (page)').first().json.data, null);\nif (!p || p.client_token !== q.t) return [{json: {code: 403, html: page('Not allowed', '<div class=\"box err\">Invalid or missing project link.</div>')}}];\nif (!['TRANSCRIPT_REVIEW', 'TRANSCRIPTION_FAILED'].includes(p.status))\n  return [{json: {code: 409, html: page('Nothing to review', '<div class=\"box warn\">This project is already past the transcript stage (status: ' + esc(p.status) + ').</div><a class=\"btn\" href=\"po-status?pid=' + encodeURIComponent(p.project_id) + '&t=' + encodeURIComponent(p.client_token) + '\">Status page</a>')}}];\nconst body = '<div class=\"box ' + (p.status === 'TRANSCRIPTION_FAILED' ? 'err' : 'warn') + '\">' + esc(p.status_message || '') + '</div>' +\n '<form method=\"post\" action=\"po-transcript-submit\"><input type=\"hidden\" name=\"pid\" value=\"' + esc(p.project_id) + '\"><input type=\"hidden\" name=\"t\" value=\"' + esc(q.t) + '\">' +\n '<label>Brief text (edit it so it matches what was meant)</label><textarea name=\"text\" style=\"min-height:260px\" required>' + esc(b ? (b.transcript_text || b.normalized_text || '') : '') + '</textarea>' +\n '<p class=\"muted\">Confidence: ' + esc(JSON.stringify(b && b.transcription_confidence)) + '. Your confirmed text replaces the transcript; the original transcript is kept.</p>' +\n '<button type=\"submit\">Confirm and start analysis</button></form>';\nreturn [{json: {code: 200, html: page('Review the transcript', body)}}];\n"
+      },
+      "id": "4ab0c9b8-2408-46e7-b1f0-281688a339d1",
+      "name": "Render Transcript Page",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        9024,
+        4480
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ $json.html }}",
+        "options": {
+          "responseCode": "={{ $json.code }}",
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/html; charset=utf-8"
+              }
+            ]
+          }
+        }
+      },
+      "id": "15e75580-bb06-411f-9f75-67d4170ac014",
+      "name": "Respond Transcript Page",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        9296,
+        4480
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "po-transcript-submit",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "8575dca9-579a-4790-8851-3f0580818934",
+      "name": "Webhook Transcript Submit",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        7984,
+        4832
+      ],
+      "webhookId": "5503753a-5cff-5448-bab3-0a070774eaca"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ae742783-24d9-53d7-b52b-de5d455c30a7",
+              "name": "base_url",
+              "value": "http://localhost:5678",
+              "type": "string"
+            },
+            {
+              "id": "bcc10110-f8b1-597f-9dc4-79a41558b3c1",
+              "name": "min_brief_chars",
+              "value": 20,
+              "type": "number"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "e6f970de-6527-46bc-bf61-5756f9f0c3e5",
+      "name": "Config Transcript Submit",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        8256,
+        4832
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "po_store"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "record_key",
+              "keyValue": "=project:{{ $('Webhook Transcript Submit').first().json.body.pid }}"
+            }
+          ]
+        },
+        "returnAll": true
+      },
+      "id": "c79531d1-1d95-4b3c-9a3c-370cec61f58e",
+      "name": "Load Project (submit)",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        8512,
+        4832
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "po_store"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "record_key",
+              "keyValue": "=brief:{{ $('Webhook Transcript Submit').first().json.body.pid }}"
+            }
+          ]
+        },
+        "returnAll": true
+      },
+      "id": "eba10dcb-b971-4f19-84e2-b7d3eda968ac",
+      "name": "Load Brief (submit)",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        8768,
+        4832
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst esc = s => String(s ?? '').replace(/[&<>\"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[c]));\nconst CSS = `body{font-family:Arial,Helvetica,sans-serif;background:#f4f6fa;margin:0;color:#1f2937}main{max-width:900px;margin:24px auto;background:#fff;padding:24px 32px;border-radius:10px;box-shadow:0 1px 4px rgba(0,0,0,.12)}h1{font-size:22px;color:#1f3864;margin-top:0}h2{font-size:17px;color:#1f3864;border-bottom:1px solid #e5e7eb;padding-bottom:4px}label{display:block;font-weight:bold;margin:14px 0 4px}input[type=text],textarea,select{width:100%;box-sizing:border-box;padding:8px;border:1px solid #cbd5e1;border-radius:6px;font-size:14px;font-family:inherit}textarea{min-height:130px}button,.btn{background:#1f3864;color:#fff;border:0;padding:10px 18px;border-radius:6px;font-size:14px;cursor:pointer;text-decoration:none;display:inline-block;margin:6px 6px 0 0}button.alt{background:#b45309}button.danger{background:#b91c1c}button.ok{background:#15803d}.muted{color:#6b7280;font-size:13px}.box{background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:10px 14px;margin:10px 0}.err{background:#fef2f2;border-color:#fecaca;color:#991b1b}.good{background:#f0fdf4;border-color:#bbf7d0;color:#166534}.warn{background:#fffbeb;border-color:#fde68a;color:#92400e}table{border-collapse:collapse;width:100%;font-size:13px}th,td{border:1px solid #e2e8f0;padding:6px 8px;text-align:left;vertical-align:top}th{background:#1f3864;color:#fff}pre{white-space:pre-wrap;background:#f8fafc;border:1px solid #e2e8f0;padding:10px;border-radius:6px;font-size:13px}.tag{display:inline-block;padding:2px 8px;border-radius:10px;background:#e0e7ff;color:#3730a3;font-size:12px}`;\nconst page = (title, body, head) => `<!doctype html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>${esc(title)}</title><style>${CSS}</style>${head || ''}</head><body><main><h1>${esc(title)}</h1>${body}</main></body></html>`;\n\nconst nowIso = () => new Date().toISOString();\nconst rid = () => Math.random().toString(36).slice(2, 8);\nconst safeParse = (s, d) => { try { return s ? JSON.parse(s) : d; } catch (e) { return d; } };\nconst rec = (collection, project_id, key, data, status) => ({record_key: collection + ':' + project_id + (key ? ':' + key : ''), collection, project_id, status: status || '', run_id: String($execution.id), data: JSON.stringify(data)});\n\nconst b0 = $('Webhook Transcript Submit').first().json.body || {};\nconst cfg = $('Config Transcript Submit').first().json;\nconst p = safeParse($('Load Project (submit)').first().json.data, null);\nconst br = safeParse($('Load Brief (submit)').first().json.data, null);\nconst text = String(b0.text || '').trim();\nconst fail = (c, m) => [{json: {ok: false, code: c, html: page('Not saved', '<div class=\"box err\">' + esc(m) + '</div>')}}];\nif (!p || !br || p.client_token !== b0.t) return fail(403, 'Invalid or missing project link.');\nif (!['TRANSCRIPT_REVIEW', 'TRANSCRIPTION_FAILED'].includes(p.status)) return fail(409, 'This project is no longer waiting for a transcript.');\nif (text.length < cfg.min_brief_chars) return fail(400, 'The brief is too short (minimum ' + cfg.min_brief_chars + ' characters).');\nconst now = nowIso();\nconst history = br.edit_history || [];\nhistory.push({at: now, previous_text: br.normalized_text || '', previous_status: br.transcription_status});\nconst nb = {...br, normalized_text: text, confirmed_by_user: true, transcription_status: 'confirmed_by_user', brief_version: (br.brief_version || 1) + 1, edit_history: history, updated_at: now};\nif (!nb.transcript_text && br.input_type === 'audio') nb.transcript_text = br.normalized_text;\nconst np = {...p, status: 'SUBMITTED', status_message: '', updated_at: now, workflow_run_id: String($execution.id)};\nconst out = [rec('project', p.project_id, '', np, 'SUBMITTED'), rec('brief', p.project_id, '', nb, 'SUBMITTED')];\nreturn out.map(x => ({json: {...x, ok: true, pid: p.project_id, stage_token: p.stage_token, client_token: p.client_token}}));\n"
+      },
+      "id": "a5a9d78e-e459-402e-8f47-4caabc5afd9a",
+      "name": "Apply Confirmed Transcript",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        9024,
+        4832
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "ca8d04ee-d75b-5ab1-9600-8974f0c21887",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "c168fc6e-55c2-4f91-8d4f-6d9eb9251374",
+      "name": "Transcript Saved OK?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        9296,
+        4832
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "upsert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "po_store"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "record_key",
+              "keyValue": "={{ $json.record_key }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "record_key": "={{ $json.record_key }}",
+            "collection": "={{ $json.collection }}",
+            "project_id": "={{ $json.project_id }}",
+            "status": "={{ $json.status }}",
+            "run_id": "={{ $json.run_id }}",
+            "data": "={{ $json.data }}"
+          },
+          "matchingColumns": [
+            "record_key"
+          ],
+          "schema": [
+            {
+              "id": "record_key",
+              "displayName": "record_key",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "collection",
+              "displayName": "collection",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "project_id",
+              "displayName": "project_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "run_id",
+              "displayName": "run_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "data",
+              "displayName": "data",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "b55c5b79-1c96-4429-8348-532ce630177d",
+      "name": "Save Confirmed Transcript",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        9552,
+        4832
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config Transcript Submit').first().json.base_url }}/webhook/po-analyze",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({project_id: $('Apply Confirmed Transcript').first().json.pid, stage_token: $('Apply Confirmed Transcript').first().json.stage_token, reason: 'transcript_confirmed'}) }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "c7ee0406-9b0f-4680-b02e-ff1c1c76b64a",
+      "name": "Trigger WF-02 Analysis (after transcript)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        9808,
+        4832
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst esc = s => String(s ?? '').replace(/[&<>\"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[c]));\nconst CSS = `body{font-family:Arial,Helvetica,sans-serif;background:#f4f6fa;margin:0;color:#1f2937}main{max-width:900px;margin:24px auto;background:#fff;padding:24px 32px;border-radius:10px;box-shadow:0 1px 4px rgba(0,0,0,.12)}h1{font-size:22px;color:#1f3864;margin-top:0}h2{font-size:17px;color:#1f3864;border-bottom:1px solid #e5e7eb;padding-bottom:4px}label{display:block;font-weight:bold;margin:14px 0 4px}input[type=text],textarea,select{width:100%;box-sizing:border-box;padding:8px;border:1px solid #cbd5e1;border-radius:6px;font-size:14px;font-family:inherit}textarea{min-height:130px}button,.btn{background:#1f3864;color:#fff;border:0;padding:10px 18px;border-radius:6px;font-size:14px;cursor:pointer;text-decoration:none;display:inline-block;margin:6px 6px 0 0}button.alt{background:#b45309}button.danger{background:#b91c1c}button.ok{background:#15803d}.muted{color:#6b7280;font-size:13px}.box{background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:10px 14px;margin:10px 0}.err{background:#fef2f2;border-color:#fecaca;color:#991b1b}.good{background:#f0fdf4;border-color:#bbf7d0;color:#166534}.warn{background:#fffbeb;border-color:#fde68a;color:#92400e}table{border-collapse:collapse;width:100%;font-size:13px}th,td{border:1px solid #e2e8f0;padding:6px 8px;text-align:left;vertical-align:top}th{background:#1f3864;color:#fff}pre{white-space:pre-wrap;background:#f8fafc;border:1px solid #e2e8f0;padding:10px;border-radius:6px;font-size:13px}.tag{display:inline-block;padding:2px 8px;border-radius:10px;background:#e0e7ff;color:#3730a3;font-size:12px}`;\nconst page = (title, body, head) => `<!doctype html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>${esc(title)}</title><style>${CSS}</style>${head || ''}</head><body><main><h1>${esc(title)}</h1>${body}</main></body></html>`;\n\nconst m = $('Apply Confirmed Transcript').first().json;\nreturn [{json: {html: page('Transcript confirmed', '<div class=\"box good\">Thank you. Analysis has started.</div><a class=\"btn\" href=\"po-status?pid=' + encodeURIComponent(m.pid) + '&t=' + encodeURIComponent(m.client_token) + '\">Open project status page</a>')}}];\n"
+      },
+      "id": "d753966e-4698-44f0-81e8-5a2032e41257",
+      "name": "Render Transcript Saved",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        10064,
+        4832
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ $json.html }}",
+        "options": {
+          "responseCode": 200,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/html; charset=utf-8"
+              }
+            ]
+          }
+        }
+      },
+      "id": "367f5db7-bf9f-4e2f-850a-60ed2a098b31",
+      "name": "Respond Transcript Saved",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        10336,
+        4832
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ $json.html }}",
+        "options": {
+          "responseCode": "={{ $json.code }}",
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/html; charset=utf-8"
+              }
+            ]
+          }
+        }
+      },
+      "id": "586c484f-a1c3-4454-af1f-c56ee6c6910a",
+      "name": "Respond Transcript Error",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        9552,
+        4992
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook Intake Page": {
+      "main": [
+        [
+          {
+            "node": "Render Intake Form",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Render Intake Form": {
+      "main": [
+        [
+          {
+            "node": "Respond Intake Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook Intake Submit": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Validate Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Input": {
+      "main": [
+        [
+          {
+            "node": "Input Valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Input Valid?": {
+      "main": [
+        [
+          {
+            "node": "Route by Input Type",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Render Validation Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Render Validation Error": {
+      "main": [
+        [
+          {
+            "node": "Respond Validation Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route by Input Type": {
+      "main": [
+        [
+          {
+            "node": "Generate Client Token",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Route by File Type",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Transcribe Audio (Whisper)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route by File Type": {
+      "main": [
+        [
+          {
+            "node": "Extract PDF Text",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mark DOCX as ZIP",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Read Plain Text File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark DOCX as ZIP": {
+      "main": [
+        [
+          {
+            "node": "Unzip DOCX",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Unzip DOCX": {
+      "main": [
+        [
+          {
+            "node": "Extract DOCX Text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract PDF Text": {
+      "main": [
+        [
+          {
+            "node": "Generate Client Token",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract DOCX Text": {
+      "main": [
+        [
+          {
+            "node": "Generate Client Token",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Plain Text File": {
+      "main": [
+        [
+          {
+            "node": "Generate Client Token",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Transcribe Audio (Whisper)": {
+      "main": [
+        [
+          {
+            "node": "Generate Client Token",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Client Token": {
+      "main": [
+        [
+          {
+            "node": "Generate Stage Token",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Stage Token": {
+      "main": [
+        [
+          {
+            "node": "Normalize Brief and Create Project",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Brief and Create Project": {
+      "main": [
+        [
+          {
+            "node": "Save Project and Brief",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Project and Brief": {
+      "main": [
+        [
+          {
+            "node": "Pick Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pick Result": {
+      "main": [
+        [
+          {
+            "node": "Start Analysis?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Start Analysis?": {
+      "main": [
+        [
+          {
+            "node": "Trigger WF-02 Analysis",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log Intake Event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Trigger WF-02 Analysis": {
+      "main": [
+        [
+          {
+            "node": "Log Intake Event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Intake Event": {
+      "main": [
+        [
+          {
+            "node": "Render Result Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Render Result Page": {
+      "main": [
+        [
+          {
+            "node": "Respond Result Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook Transcript Page": {
+      "main": [
+        [
+          {
+            "node": "Config Transcript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config Transcript": {
+      "main": [
+        [
+          {
+            "node": "Load Project (page)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Project (page)": {
+      "main": [
+        [
+          {
+            "node": "Load Brief (page)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Brief (page)": {
+      "main": [
+        [
+          {
+            "node": "Render Transcript Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Render Transcript Page": {
+      "main": [
+        [
+          {
+            "node": "Respond Transcript Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook Transcript Submit": {
+      "main": [
+        [
+          {
+            "node": "Config Transcript Submit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config Transcript Submit": {
+      "main": [
+        [
+          {
+            "node": "Load Project (submit)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Project (submit)": {
+      "main": [
+        [
+          {
+            "node": "Load Brief (submit)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Brief (submit)": {
+      "main": [
+        [
+          {
+            "node": "Apply Confirmed Transcript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Apply Confirmed Transcript": {
+      "main": [
+        [
+          {
+            "node": "Transcript Saved OK?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Transcript Saved OK?": {
+      "main": [
+        [
+          {
+            "node": "Save Confirmed Transcript",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond Transcript Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Confirmed Transcript": {
+      "main": [
+        [
+          {
+            "node": "Trigger WF-02 Analysis (after transcript)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Trigger WF-02 Analysis (after transcript)": {
+      "main": [
+        [
+          {
+            "node": "Render Transcript Saved",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Render Transcript Saved": {
+      "main": [
+        [
+          {
+            "node": "Respond Transcript Saved",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false,
+    "timeSavedMode": "fixed",
+    "errorWorkflow": "iZ0s0OJOS36lZiZu",
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "versionId": "b56e7996-0941-4c09-aaf7-73b2bcfd0837",
+  "meta": {
+    "instanceId": "606e249e373dd9165dbb5c0d25c61517118a3861cf55e596dedff9a957f9a2d1"
+  },
+  "nodeGroups": [],
+  "id": "gehV9cswWsL465oW",
+  "tags": []
+}

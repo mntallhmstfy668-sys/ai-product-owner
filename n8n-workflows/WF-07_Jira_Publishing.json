@@ -1,0 +1,1816 @@
+{
+  "name": "WF-07_Jira_Publishing",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## WF-07 Jira Publishing\n**Trigger:** `POST /webhook/po-publish` {project_id, stage_token} (from WF-06 / backlog page). Retry = trigger it again: only items NOT yet CREATED are processed.\n**Gate (checked before the run AND before every single issue):** approval record for the CURRENT version + approved backlog based on that version. Otherwise nothing is written to Jira.\n**Per item:** mark CREATING -> (if an earlier attempt is uncertain, search Jira by label `po-<project>-<item>` to avoid duplicates) -> create -> save Jira key + URL immediately.\nFailed items are recorded individually; children of failed parents stay pending. Final status is PUBLISHED only if ALL items exist; otherwise PARTIALLY_PUBLISHED / PUBLISH_FAILED.\n**Edit `Config`:** jira_base_url, jira_project_key, issue type names. **Credential:** Jira Software Cloud API on 'Create Jira Issue' and 'Search Jira by Label'.",
+        "height": 490,
+        "width": 1540,
+        "color": 4
+      },
+      "id": "ebf9ffe5-eccc-4505-83a2-95fdc632531f",
+      "name": "Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        6944,
+        976
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "po-publish",
+        "options": {}
+      },
+      "id": "9d3e8332-664a-45ed-b7cb-374858a25523",
+      "name": "Webhook Publish",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        6944,
+        1328
+      ],
+      "webhookId": "757cd235-340e-5869-abfb-45e7d83dd0ca"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "7e8e956a-779a-5f33-95b8-15ffdb58c127",
+              "name": "base_url",
+              "value": "http://localhost:5678",
+              "type": "string"
+            },
+            {
+              "id": "76f1d472-786a-5f3e-88eb-f69e2e1e86d6",
+              "name": "jira_base_url",
+              "value": "https://mntallhmstfy668.atlassian.net",
+              "type": "string"
+            },
+            {
+              "id": "0101e65e-71f1-5191-83d7-1c1808347a4d",
+              "name": "jira_project_key",
+              "value": "APO",
+              "type": "string"
+            },
+            {
+              "id": "43c4b2a9-384b-5d9d-ae99-bdb680d291b6",
+              "name": "jira_epic_type",
+              "value": "Epic",
+              "type": "string"
+            },
+            {
+              "id": "64eacf71-5150-57e3-a114-eca3918ada1e",
+              "name": "jira_story_type",
+              "value": "Story",
+              "type": "string"
+            },
+            {
+              "id": "90d7b370-a9d6-5ff6-851f-e784053e597b",
+              "name": "jira_task_type",
+              "value": "Sub-task",
+              "type": "string"
+            },
+            {
+              "id": "d57c041c-3659-52c9-9125-4b8d0b417bfb",
+              "name": "jira_search_path",
+              "value": "/rest/api/3/search/jql",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "0a21dfec-9e9e-4557-a51a-6781fc33807b",
+      "name": "Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        7216,
+        1328
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "po_store"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "record_key",
+              "keyValue": "=project:{{ $('Webhook Publish').first().json.body.project_id }}"
+            }
+          ]
+        },
+        "returnAll": true
+      },
+      "id": "e20dce85-aab4-4491-bbc5-8cc9ec6695db",
+      "name": "Load Project",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        7472,
+        1328
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "po_store"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "project_id",
+              "keyValue": "={{ $('Webhook Publish').first().json.body.project_id }}"
+            },
+            {
+              "keyName": "collection",
+              "keyValue": "approval"
+            }
+          ]
+        },
+        "returnAll": true
+      },
+      "id": "b754dc23-b9bb-45bb-913a-17ce81ec713d",
+      "name": "Load Approvals",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        7728,
+        1328
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "po_store"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "record_key",
+              "keyValue": "=backlog:{{ $('Webhook Publish').first().json.body.project_id }}"
+            }
+          ]
+        },
+        "returnAll": true
+      },
+      "id": "7289097a-8ba7-4df0-a4ec-b572d20bc3c4",
+      "name": "Load Backlog",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        7984,
+        1328
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "po_store"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "project_id",
+              "keyValue": "={{ $('Webhook Publish').first().json.body.project_id }}"
+            },
+            {
+              "keyName": "collection",
+              "keyValue": "jira"
+            }
+          ]
+        },
+        "returnAll": true
+      },
+      "id": "d6cd4ffc-3639-4a91-95f9-2da862a8102d",
+      "name": "Load Jira Records",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        8256,
+        1328
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst nowIso = () => new Date().toISOString();\nconst rid = () => Math.random().toString(36).slice(2, 8);\nconst safeParse = (s, d) => { try { return s ? JSON.parse(s) : d; } catch (e) { return d; } };\nconst rec = (collection, project_id, key, data, status) => ({record_key: collection + ':' + project_id + (key ? ':' + key : ''), collection, project_id, status: status || '', run_id: String($execution.id), data: JSON.stringify(data)});\n\nconst approvedOk = (p, versionId) => p && p.approval_status === 'APPROVED' && p.approved_version_id && p.approved_version_id === p.current_version_id && (!versionId || versionId === p.approved_version_id);\n\nconst req = $('Webhook Publish').first().json.body || {};\nconst cfg = $('Config').first().json;\nconst p = safeParse($('Load Project').first().json.data, null);\nconst bl = safeParse($('Load Backlog').first().json.data, null);\nconst aps = $('Load Approvals').all().map(x => safeParse(x.json.data, null)).filter(Boolean);\nif (!p || !bl || !req.stage_token || p.stage_token !== req.stage_token) return [];\nconst now = nowIso();\nconst blocked = (msg) => [{json: {blocked: true, ...rec('project', p.project_id, '', {...p, status_message: msg, updated_at: now}, p.status), project_id: p.project_id, stage_token: p.stage_token, message: msg}}];\nconst apOk = aps.some(a => a.decision === 'approved' && a.version_id === p.approved_version_id && a.fingerprint && a.fingerprint === p.approved_fingerprint);\nif (!approvedOk(p) || !apOk) return blocked('Publishing BLOCKED: approval is missing, rejected or outdated for the current version.');\nif (bl.based_on_version_id !== p.approved_version_id || bl.status !== 'APPROVED') return blocked('Publishing BLOCKED: the backlog is not approved or was generated from a different version.');\nif (!['BACKLOG_APPROVED', 'PARTIALLY_PUBLISHED', 'PUBLISH_FAILED'].includes(p.status)) return [];       // replay / wrong state: ignore\nif (!cfg.jira_base_url || /YOUR-DOMAIN/.test(cfg.jira_base_url)) return blocked('Publishing BLOCKED: Jira base URL is not configured in WF-07 Config.');\nconst done = {}; for (const x of $('Load Jira Records').all()) { const d = safeParse(x.json.data, null); if (d) done[d.item_id] = d; }\nconst order = bl.publish_order && bl.publish_order.length ? bl.publish_order : bl.items.map(i => i.item_id);\nconst byId = new Map(bl.items.map(i => [i.item_id, i]));\nconst work = order.filter(id => !(done[id] && done[id].status === 'CREATED')).map(id => ({item_id: id, prior: done[id] ? {status: done[id].status, attempts: done[id].attempts || 0} : null}));\nconst np = {...p, status: 'PUBLISHING', status_message: '', updated_at: now, workflow_run_id: String($execution.id)};\nreturn [{json: {blocked: false, ...rec('project', p.project_id, '', np, 'PUBLISHING'), project_id: p.project_id, stage_token: p.stage_token, work, total: bl.items.length, already_created: bl.items.length - work.length}}];\n"
+      },
+      "id": "a3993787-0ae9-4b40-9ddd-5d6662db9fcb",
+      "name": "Publish Gate and Work List",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        8512,
+        1328
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "baaad103-2251-54a4-b2a5-81b66e35e26d",
+              "leftValue": "={{ !$json.blocked }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "01ebcdff-936a-46bd-b021-4d1bf7123194",
+      "name": "Publish Allowed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        8768,
+        1328
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "upsert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "po_store"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "record_key",
+              "keyValue": "={{ $json.record_key }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "record_key": "={{ $json.record_key }}",
+            "collection": "={{ $json.collection }}",
+            "project_id": "={{ $json.project_id }}",
+            "status": "={{ $json.status }}",
+            "run_id": "={{ $json.run_id }}",
+            "data": "={{ $json.data }}"
+          },
+          "matchingColumns": [
+            "record_key"
+          ],
+          "schema": [
+            {
+              "id": "record_key",
+              "displayName": "record_key",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "collection",
+              "displayName": "collection",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "project_id",
+              "displayName": "project_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "run_id",
+              "displayName": "run_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "data",
+              "displayName": "data",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "0af705b2-98d4-4402-914c-0255fc92f68b",
+      "name": "Save Project Status (blocked)",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        9024,
+        1664
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.base_url }}/webhook/po-event",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({project_id: $('Publish Gate and Work List').first().json.project_id, stage_token: $('Publish Gate and Work List').first().json.stage_token, event: 'blocked', step: 'WF-07 gate', outcome: 'blocked', message: $('Publish Gate and Work List').first().json.message}) }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "3df486c9-b585-4235-92d7-c479e77b750a",
+      "name": "Notify Publish Blocked",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        9296,
+        1664
+      ],
+      "executeOnce": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "operation": "upsert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "po_store"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "record_key",
+              "keyValue": "={{ $json.record_key }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "record_key": "={{ $json.record_key }}",
+            "collection": "={{ $json.collection }}",
+            "project_id": "={{ $json.project_id }}",
+            "status": "={{ $json.status }}",
+            "run_id": "={{ $json.run_id }}",
+            "data": "={{ $json.data }}"
+          },
+          "matchingColumns": [
+            "record_key"
+          ],
+          "schema": [
+            {
+              "id": "record_key",
+              "displayName": "record_key",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "collection",
+              "displayName": "collection",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "project_id",
+              "displayName": "project_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "run_id",
+              "displayName": "run_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "data",
+              "displayName": "data",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "a5b1ca0f-8651-479a-a26d-95d1abb5eb06",
+      "name": "Save Status PUBLISHING",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        9024,
+        1328
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst g = $('Publish Gate and Work List').first().json;\nif (!g.work.length) return [{json: {item_id: '__none__', project_id: g.project_id, stage_token: g.stage_token}}];\nreturn g.work.map((x, i) => ({json: {item_id: x.item_id, prior: x.prior, project_id: g.project_id, stage_token: g.stage_token, seq: i + 1, total_work: g.work.length}}));\n"
+      },
+      "id": "68307eaf-5938-4192-a5e5-449105049e20",
+      "name": "Expand Work Items",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        9296,
+        1328
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "154f2646-5d2d-4cb3-aa2c-c2c0efddf3f3",
+      "name": "Loop Over Items",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        9552,
+        1328
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "po_store"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "record_key",
+              "keyValue": "=project:{{ $('Loop Over Items').first().json.project_id }}"
+            }
+          ]
+        },
+        "returnAll": true
+      },
+      "id": "9bf6ab29-d990-4679-9031-4ae18be61038",
+      "name": "Re-check Project (per item)",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        9808,
+        1328
+      ],
+      "executeOnce": false,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "po_store"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "record_key",
+              "keyValue": "=jira:{{ $('Loop Over Items').first().json.project_id }}:{{ JSON.parse($('Load Backlog').first().json.data).items.find(i => i.item_id === $('Loop Over Items').first().json.item_id).parent_id }}"
+            }
+          ]
+        },
+        "returnAll": true
+      },
+      "id": "644ffdfa-1fbb-4b33-8b7e-f727c1278905",
+      "name": "Load Parent Jira Record",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        10064,
+        1328
+      ],
+      "executeOnce": false,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst nowIso = () => new Date().toISOString();\nconst rid = () => Math.random().toString(36).slice(2, 8);\nconst safeParse = (s, d) => { try { return s ? JSON.parse(s) : d; } catch (e) { return d; } };\nconst rec = (collection, project_id, key, data, status) => ({record_key: collection + ':' + project_id + (key ? ':' + key : ''), collection, project_id, status: status || '', run_id: String($execution.id), data: JSON.stringify(data)});\n\nconst approvedOk = (p, versionId) => p && p.approval_status === 'APPROVED' && p.approved_version_id && p.approved_version_id === p.current_version_id && (!versionId || versionId === p.approved_version_id);\n\nconst cur = $('Loop Over Items').first().json;\nconst cfg = $('Config').first().json;\nconst p = safeParse($('Re-check Project (per item)').first().json.data, null);\nconst bl = safeParse($('Load Backlog').first().json.data, null);\nconst aps = $('Load Approvals').all().map(x => safeParse(x.json.data, null)).filter(Boolean);\nconst item = bl.items.find(i => i.item_id === cur.item_id);\nconst parentRec = safeParse($('Load Parent Jira Record').first().json.data, null);\nconst base = {item_id: cur.item_id, project_id: cur.project_id, stage_token: cur.stage_token};\nif (cur.item_id === '__none__') return [{json: {...base, action: 'abort', reason: ''}}];\nconst apOk = p && aps.some(a => a.decision === 'approved' && a.version_id === p.approved_version_id && a.fingerprint === p.approved_fingerprint);\nif (!p || !approvedOk(p) || !apOk || bl.based_on_version_id !== p.approved_version_id) return [{json: {...base, action: 'abort', reason: 'Approval changed during publishing: stopped before any further write.'}}];\nif (!item) return [{json: {...base, action: 'abort', reason: 'Item not found in backlog.'}}];\nif (item.parent_id && !(parentRec && parentRec.status === 'CREATED')) return [{json: {...base, action: 'skip_blocked', reason: 'Parent ' + item.parent_id + ' is not created yet.'}}];\nconst label = 'po-' + cur.project_id + '-' + item.item_id;\nconst typeName = item.type === 'epic' ? cfg.jira_epic_type : (item.type === 'story' ? cfg.jira_story_type : cfg.jira_task_type);\n// dependency info: keys of dependencies that already exist\nreturn [{json: {...base, action: 'create', label, type_name: typeName, item, parent_key: parentRec ? parentRec.jira_key : null, uncertain: !!(cur.prior && ['CREATING', 'FAILED'].includes(cur.prior.status)), attempts: ((cur.prior && cur.prior.attempts) || 0) + 1}}];\n"
+      },
+      "id": "978fcae1-4a05-44f9-b54d-8110a68481d5",
+      "name": "Prepare Item",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        10336,
+        1328
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "expression",
+        "numberOutputs": 3,
+        "output": "={{ $json.action === 'create' ? 0 : ($json.action === 'skip_blocked' ? 1 : 2) }}"
+      },
+      "id": "5f6d01b0-9349-4d9f-8242-f0a23ca31d83",
+      "name": "Route Item Action",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        10592,
+        1328
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst nowIso = () => new Date().toISOString();\nconst rid = () => Math.random().toString(36).slice(2, 8);\nconst safeParse = (s, d) => { try { return s ? JSON.parse(s) : d; } catch (e) { return d; } };\nconst rec = (collection, project_id, key, data, status) => ({record_key: collection + ':' + project_id + (key ? ':' + key : ''), collection, project_id, status: status || '', run_id: String($execution.id), data: JSON.stringify(data)});\n\nconst j = $input.first().json;\nconst r = rec('jira', j.project_id, j.item_id, {item_id: j.item_id, status: 'CREATING', attempts: j.attempts, label: j.label, started_at: nowIso()}, 'CREATING');\nreturn [{json: {...r, _c: j}}];\n"
+      },
+      "id": "278ff4d0-c06a-4e43-97cf-7e6d02ee61e1",
+      "name": "Mark CREATING",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        10848,
+        1328
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "upsert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "po_store"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "record_key",
+              "keyValue": "={{ $json.record_key }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "record_key": "={{ $json.record_key }}",
+            "collection": "={{ $json.collection }}",
+            "project_id": "={{ $json.project_id }}",
+            "status": "={{ $json.status }}",
+            "run_id": "={{ $json.run_id }}",
+            "data": "={{ $json.data }}"
+          },
+          "matchingColumns": [
+            "record_key"
+          ],
+          "schema": [
+            {
+              "id": "record_key",
+              "displayName": "record_key",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "collection",
+              "displayName": "collection",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "project_id",
+              "displayName": "project_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "run_id",
+              "displayName": "run_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "data",
+              "displayName": "data",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "f6a69ea6-9732-4023-8688-21f150d4d23d",
+      "name": "Save CREATING",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        11104,
+        1328
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "f06a68f2-4d97-5fd9-8dcd-e9375a9dd7e4",
+              "leftValue": "={{ $('Mark CREATING').first().json._c.uncertain }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "e963e53b-6734-4159-8f01-164e31cd7015",
+      "name": "Uncertain Previous Attempt?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        11376,
+        1328
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Config').first().json.jira_base_url }}{{ $('Config').first().json.jira_search_path }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "jiraSoftwareCloudApi",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "jql",
+              "value": "=project = \"{{ $('Config').first().json.jira_project_key }}\" AND labels = \"{{ $('Mark CREATING').first().json._c.label }}\""
+            },
+            {
+              "name": "fields",
+              "value": "summary"
+            },
+            {
+              "name": "maxResults",
+              "value": "1"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "67acdd1b-232e-4c24-adb4-9a28a328efbf",
+      "name": "Search Jira by Label",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        11632,
+        1328
+      ],
+      "credentials": {
+        "jiraSoftwareCloudApi": {
+          "id": "iTXezQiORtcRsLoh",
+          "name": "Jira SW Cloud account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst c = $('Mark CREATING').first().json._c;\nconst r = $input.first().json;\nconst found = r && Array.isArray(r.issues) && r.issues.length ? r.issues[0] : null;\nreturn [{json: {...c, search_failed: !!r.error, existing_key: found ? found.key : null}}];\n"
+      },
+      "id": "bb8a6292-b12b-40d4-a870-61ce1be5769c",
+      "name": "Reconcile Search Result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        11888,
+        1328
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cc63abe9-301f-55bf-9586-c5093cced1fa",
+              "leftValue": "={{ !!$json.existing_key }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "5bcecd47-cc38-4c8d-97b0-1c0b2fb0f79c",
+      "name": "Already Exists in Jira?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        12144,
+        1328
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst c = $input.first().json && $input.first().json.item ? $input.first().json : $('Mark CREATING').first().json._c;\nconst cfg = $('Config').first().json;\nconst it = c.item;\nconst desc = it.description + '\\n\\n*Acceptance criteria*\\n' + it.acceptance_criteria.map(a => '* ' + a).join('\\n') +\n  '\\n\\n*Traceability*\\nRequirements: ' + it.requirement_ids.join(', ') + '\\nInternal item ID: ' + it.item_id + ' (project ' + c.project_id + ')' +\n  (it.dependency_ids.length ? '\\nDepends on internal items: ' + it.dependency_ids.join(', ') : '');\nconst fields = {project: {key: cfg.jira_project_key}, summary: it.title.slice(0, 250), description: desc, issuetype: {name: c.type_name}, labels: [c.label, 'ai-product-owner']};\nif (c.parent_key) fields.parent = {key: c.parent_key};\nreturn [{json: {...c, payload: {fields}}}];\n"
+      },
+      "id": "f9abbb2a-6909-4156-9535-03d226abacac",
+      "name": "Build Create Payload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        12416,
+        1328
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.jira_base_url }}/rest/api/2/issue",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "jiraSoftwareCloudApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.payload) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "750bf2df-b736-4f0c-b759-a3e25ac405f1",
+      "name": "Create Jira Issue",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        12672,
+        1328
+      ],
+      "credentials": {
+        "jiraSoftwareCloudApi": {
+          "id": "iTXezQiORtcRsLoh",
+          "name": "Jira SW Cloud account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst nowIso = () => new Date().toISOString();\nconst rid = () => Math.random().toString(36).slice(2, 8);\nconst safeParse = (s, d) => { try { return s ? JSON.parse(s) : d; } catch (e) { return d; } };\nconst rec = (collection, project_id, key, data, status) => ({record_key: collection + ':' + project_id + (key ? ':' + key : ''), collection, project_id, status: status || '', run_id: String($execution.id), data: JSON.stringify(data)});\n\nconst c = $('Build Create Payload').first().json;\nconst cfg = $('Config').first().json;\nconst r = $input.first().json;\nconst now = nowIso();\nlet data;\nif (r && r.key) data = {item_id: c.item_id, status: 'CREATED', jira_key: r.key, jira_id: r.id, url: cfg.jira_base_url + '/browse/' + r.key, attempts: c.attempts, label: c.label, created_at: now, error: null};\nelse data = {item_id: c.item_id, status: 'FAILED', attempts: c.attempts, label: c.label, failed_at: now, error: String((r && r.error && (r.error.message || JSON.stringify(r.error))) || (r && r.errorMessages && r.errorMessages.join('; ')) || 'unknown Jira error').slice(0, 400)};\nreturn [{json: {...rec('jira', c.project_id, c.item_id, data, data.status), _res: data.status, _key: data.jira_key || null, project_id: c.project_id}}];\n"
+      },
+      "id": "808ae9bf-3d5c-4012-b1a5-9fe260baa726",
+      "name": "Build Item Result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        12928,
+        1328
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst nowIso = () => new Date().toISOString();\nconst rid = () => Math.random().toString(36).slice(2, 8);\nconst safeParse = (s, d) => { try { return s ? JSON.parse(s) : d; } catch (e) { return d; } };\nconst rec = (collection, project_id, key, data, status) => ({record_key: collection + ':' + project_id + (key ? ':' + key : ''), collection, project_id, status: status || '', run_id: String($execution.id), data: JSON.stringify(data)});\n\nconst c = $input.first().json;\nconst cfg = $('Config').first().json;\nconst data = {item_id: c.item_id, status: 'CREATED', jira_key: c.existing_key, url: cfg.jira_base_url + '/browse/' + c.existing_key, attempts: c.attempts, label: c.label, created_at: nowIso(), error: null, reconciled: true};\nreturn [{json: {...rec('jira', c.project_id, c.item_id, data, 'CREATED'), _res: 'CREATED', _key: c.existing_key, project_id: c.project_id}}];\n"
+      },
+      "id": "f21ee403-8600-455f-bdb5-166bf095be6e",
+      "name": "Build Existing Result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        12416,
+        1488
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "upsert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "po_store"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "record_key",
+              "keyValue": "={{ $json.record_key }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "record_key": "={{ $json.record_key }}",
+            "collection": "={{ $json.collection }}",
+            "project_id": "={{ $json.project_id }}",
+            "status": "={{ $json.status }}",
+            "run_id": "={{ $json.run_id }}",
+            "data": "={{ $json.data }}"
+          },
+          "matchingColumns": [
+            "record_key"
+          ],
+          "schema": [
+            {
+              "id": "record_key",
+              "displayName": "record_key",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "collection",
+              "displayName": "collection",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "project_id",
+              "displayName": "project_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "run_id",
+              "displayName": "run_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "data",
+              "displayName": "data",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "7b91c648-fec8-416f-ad72-ab68ff57ca82",
+      "name": "Save Item Result",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        13184,
+        1328
+      ]
+    },
+    {
+      "parameters": {
+        "amount": 1
+      },
+      "id": "c4301d17-163e-47ae-9272-51ee0a15a176",
+      "name": "Pace Requests",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        13456,
+        1328
+      ],
+      "webhookId": "8325c277-d1b8-5657-96cd-445e16eb3072"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst nowIso = () => new Date().toISOString();\nconst rid = () => Math.random().toString(36).slice(2, 8);\nconst safeParse = (s, d) => { try { return s ? JSON.parse(s) : d; } catch (e) { return d; } };\nconst rec = (collection, project_id, key, data, status) => ({record_key: collection + ':' + project_id + (key ? ':' + key : ''), collection, project_id, status: status || '', run_id: String($execution.id), data: JSON.stringify(data)});\n\nconst j = $input.first().json;\nreturn [{json: {...rec('jira', j.project_id, j.item_id, {item_id: j.item_id, status: 'BLOCKED', error: j.reason, updated_at: nowIso()}, 'BLOCKED'), _res: 'BLOCKED'}}];\n"
+      },
+      "id": "7cc87990-9e44-4959-8a60-2abc6ccd4b64",
+      "name": "Record Blocked Item",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        10848,
+        1488
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "upsert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "po_store"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "record_key",
+              "keyValue": "={{ $json.record_key }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "record_key": "={{ $json.record_key }}",
+            "collection": "={{ $json.collection }}",
+            "project_id": "={{ $json.project_id }}",
+            "status": "={{ $json.status }}",
+            "run_id": "={{ $json.run_id }}",
+            "data": "={{ $json.data }}"
+          },
+          "matchingColumns": [
+            "record_key"
+          ],
+          "schema": [
+            {
+              "id": "record_key",
+              "displayName": "record_key",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "collection",
+              "displayName": "collection",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "project_id",
+              "displayName": "project_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "run_id",
+              "displayName": "run_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "data",
+              "displayName": "data",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "58af4848-7539-4b30-b50f-9b8e0341a3b4",
+      "name": "Save Blocked Item",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        11104,
+        1488
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst nowIso = () => new Date().toISOString();\nconst rid = () => Math.random().toString(36).slice(2, 8);\nconst safeParse = (s, d) => { try { return s ? JSON.parse(s) : d; } catch (e) { return d; } };\nconst rec = (collection, project_id, key, data, status) => ({record_key: collection + ':' + project_id + (key ? ':' + key : ''), collection, project_id, status: status || '', run_id: String($execution.id), data: JSON.stringify(data)});\n\nconst j = $input.first().json;\nreturn [{json: {aborted: true, reason: j.reason, project_id: j.project_id, stage_token: j.stage_token}}];\n"
+      },
+      "id": "abceabc0-901e-40bc-bf24-41bc110ced8c",
+      "name": "Abort Run",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        10848,
+        1664
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst nowIso = () => new Date().toISOString();\nconst rid = () => Math.random().toString(36).slice(2, 8);\nconst safeParse = (s, d) => { try { return s ? JSON.parse(s) : d; } catch (e) { return d; } };\nconst rec = (collection, project_id, key, data, status) => ({record_key: collection + ':' + project_id + (key ? ':' + key : ''), collection, project_id, status: status || '', run_id: String($execution.id), data: JSON.stringify(data)});\n\nconst g = $('Publish Gate and Work List').first().json;\nconst p = safeParse($('Load Project').first().json.data, {});\nconst bl = safeParse($('Load Backlog').first().json.data, {});\nconst items = bl.items || [];\nconst abort = $('Abort Run').isExecuted ? $('Abort Run').first().json : null;\nreturn [{json: {project_id: g.project_id, stage_token: g.stage_token, total: items.length, aborted: !!(abort && abort.reason), abort_reason: abort ? abort.reason : null}}];\n"
+      },
+      "id": "eb807ca3-9280-460b-9b6a-c77167e570e8",
+      "name": "Summarize Publishing",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        9808,
+        1840
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "po_store"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "project_id",
+              "keyValue": "={{ $('Summarize Publishing').first().json.project_id }}"
+            },
+            {
+              "keyName": "collection",
+              "keyValue": "jira"
+            }
+          ]
+        },
+        "returnAll": true
+      },
+      "id": "23378d32-6c20-4f86-af6b-9958aa41f4c0",
+      "name": "Load Final Jira Records",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        10064,
+        1840
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst nowIso = () => new Date().toISOString();\nconst rid = () => Math.random().toString(36).slice(2, 8);\nconst safeParse = (s, d) => { try { return s ? JSON.parse(s) : d; } catch (e) { return d; } };\nconst rec = (collection, project_id, key, data, status) => ({record_key: collection + ':' + project_id + (key ? ':' + key : ''), collection, project_id, status: status || '', run_id: String($execution.id), data: JSON.stringify(data)});\n\nconst s = $('Summarize Publishing').first().json;\nconst p = safeParse($('Load Project').first().json.data, {});\nconst recs = $('Load Final Jira Records').all().map(x => safeParse(x.json.data, null)).filter(Boolean);\nconst created = recs.filter(r => r.status === 'CREATED').length;\nconst failed = recs.filter(r => r.status === 'FAILED').length;\nconst pending = s.total - created - failed;\nlet status;\nif (s.aborted) status = created > 0 ? 'PARTIALLY_PUBLISHED' : 'BACKLOG_APPROVED';\nelse if (created === s.total && s.total > 0) status = 'PUBLISHED';\nelse if (created > 0) status = 'PARTIALLY_PUBLISHED';\nelse status = 'PUBLISH_FAILED';\nconst msg = status === 'PUBLISHED' ? 'All ' + created + ' items were created in Jira.' : 'Publishing incomplete: ' + created + ' created, ' + failed + ' failed, ' + pending + ' pending' + (s.abort_reason ? ' (' + s.abort_reason + ')' : '') + '. Use \"Retry failed / pending items\" on the backlog page.';\nconst np = {...p, status, status_message: status === 'PUBLISHED' ? '' : msg, publish_summary: {created, failed, pending, total: s.total, at: nowIso()}, updated_at: nowIso(), workflow_run_id: String($execution.id)};\nreturn [{json: {...rec('project', p.project_id, '', np, status), _ctl: {project_id: p.project_id, stage_token: p.stage_token, status, message: msg, created, failed, pending}}}];\n"
+      },
+      "id": "f94e0b2c-cafb-499a-8ba5-956413ea1b7f",
+      "name": "Finalize Publishing",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        10336,
+        1840
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "upsert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "po_store"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "record_key",
+              "keyValue": "={{ $json.record_key }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "record_key": "={{ $json.record_key }}",
+            "collection": "={{ $json.collection }}",
+            "project_id": "={{ $json.project_id }}",
+            "status": "={{ $json.status }}",
+            "run_id": "={{ $json.run_id }}",
+            "data": "={{ $json.data }}"
+          },
+          "matchingColumns": [
+            "record_key"
+          ],
+          "schema": [
+            {
+              "id": "record_key",
+              "displayName": "record_key",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "collection",
+              "displayName": "collection",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "project_id",
+              "displayName": "project_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "run_id",
+              "displayName": "run_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "data",
+              "displayName": "data",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "069436c4-aa0b-47d5-956f-26d32dd25d1f",
+      "name": "Save Final Status",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        10592,
+        1840
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.base_url }}/webhook/po-event",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({project_id: $('Finalize Publishing').first().json._ctl.project_id, stage_token: $('Finalize Publishing').first().json._ctl.stage_token, event: $('Finalize Publishing').first().json._ctl.status === 'PUBLISHED' ? 'published' : 'publish_incomplete', step: 'WF-07 publishing', outcome: $('Finalize Publishing').first().json._ctl.status, message: $('Finalize Publishing').first().json._ctl.message}) }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "c8e2a5ca-895b-4ec6-a3eb-f0e0d9425e1f",
+      "name": "Notify Publish Result",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        10848,
+        1840
+      ],
+      "executeOnce": true,
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook Publish": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Load Project",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Project": {
+      "main": [
+        [
+          {
+            "node": "Load Approvals",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Approvals": {
+      "main": [
+        [
+          {
+            "node": "Load Backlog",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Backlog": {
+      "main": [
+        [
+          {
+            "node": "Load Jira Records",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Jira Records": {
+      "main": [
+        [
+          {
+            "node": "Publish Gate and Work List",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Publish Gate and Work List": {
+      "main": [
+        [
+          {
+            "node": "Publish Allowed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Publish Allowed?": {
+      "main": [
+        [
+          {
+            "node": "Save Status PUBLISHING",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Save Project Status (blocked)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Project Status (blocked)": {
+      "main": [
+        [
+          {
+            "node": "Notify Publish Blocked",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Status PUBLISHING": {
+      "main": [
+        [
+          {
+            "node": "Expand Work Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Expand Work Items": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Items": {
+      "main": [
+        [
+          {
+            "node": "Summarize Publishing",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Re-check Project (per item)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Re-check Project (per item)": {
+      "main": [
+        [
+          {
+            "node": "Load Parent Jira Record",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Parent Jira Record": {
+      "main": [
+        [
+          {
+            "node": "Prepare Item",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Item": {
+      "main": [
+        [
+          {
+            "node": "Route Item Action",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route Item Action": {
+      "main": [
+        [
+          {
+            "node": "Mark CREATING",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Record Blocked Item",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Abort Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark CREATING": {
+      "main": [
+        [
+          {
+            "node": "Save CREATING",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save CREATING": {
+      "main": [
+        [
+          {
+            "node": "Uncertain Previous Attempt?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Uncertain Previous Attempt?": {
+      "main": [
+        [
+          {
+            "node": "Search Jira by Label",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Create Payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search Jira by Label": {
+      "main": [
+        [
+          {
+            "node": "Reconcile Search Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reconcile Search Result": {
+      "main": [
+        [
+          {
+            "node": "Already Exists in Jira?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Already Exists in Jira?": {
+      "main": [
+        [
+          {
+            "node": "Build Existing Result",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Create Payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Create Payload": {
+      "main": [
+        [
+          {
+            "node": "Create Jira Issue",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Jira Issue": {
+      "main": [
+        [
+          {
+            "node": "Build Item Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Item Result": {
+      "main": [
+        [
+          {
+            "node": "Save Item Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Item Result": {
+      "main": [
+        [
+          {
+            "node": "Pace Requests",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pace Requests": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Existing Result": {
+      "main": [
+        [
+          {
+            "node": "Save Item Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Record Blocked Item": {
+      "main": [
+        [
+          {
+            "node": "Save Blocked Item",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Blocked Item": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Abort Run": {
+      "main": [
+        [
+          {
+            "node": "Summarize Publishing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Summarize Publishing": {
+      "main": [
+        [
+          {
+            "node": "Load Final Jira Records",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Final Jira Records": {
+      "main": [
+        [
+          {
+            "node": "Finalize Publishing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Finalize Publishing": {
+      "main": [
+        [
+          {
+            "node": "Save Final Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Final Status": {
+      "main": [
+        [
+          {
+            "node": "Notify Publish Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false,
+    "timeSavedMode": "fixed",
+    "errorWorkflow": "iZ0s0OJOS36lZiZu",
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "versionId": "678dad79-22ea-4293-8070-3736ab8404b5",
+  "meta": {
+    "instanceId": "606e249e373dd9165dbb5c0d25c61517118a3861cf55e596dedff9a957f9a2d1"
+  },
+  "nodeGroups": [],
+  "id": "SYKx7g6BmBzVMNVS",
+  "tags": []
+}
