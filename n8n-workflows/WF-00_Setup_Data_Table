@@ -1,0 +1,79 @@
+{
+  "name": "WF-00_Setup_Data_Table",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## WF-00 Setup (run ONCE)\nClick 'Execute workflow'. It creates the Data Table **po_store** used by every other workflow.\nColumns: record_key, collection, project_id, status, run_id, data.\nSafe to re-run: it reuses the table if it already exists.",
+        "height": 320,
+        "width": 1020,
+        "color": 4
+      },
+      "id": "db5e709f-67a7-48a6-a0a6-8ddf8a6f9293",
+      "name": "Note1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        352,
+        16
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "table",
+        "operation": "create",
+        "tableName": "po_store",
+        "columns": {
+          "column": [
+            {
+              "name": "record_key"
+            },
+            {
+              "name": "collection"
+            },
+            {
+              "name": "project_id"
+            },
+            {
+              "name": "status"
+            },
+            {
+              "name": "run_id"
+            },
+            {
+              "name": "data"
+            }
+          ]
+        },
+        "options": {
+          "createIfNotExists": true
+        }
+      },
+      "id": "e4b7a037-1b80-4ac4-b83a-10da0c095bbe",
+      "name": "Create po_store Data Table1",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        176,
+        224
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {},
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false,
+    "timeSavedMode": "fixed",
+    "errorWorkflow": "iZ0s0OJOS36lZiZu",
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "versionId": "e12dc282-a0ae-4cb6-b341-c5ea689987d8",
+  "meta": {
+    "instanceId": "606e249e373dd9165dbb5c0d25c61517118a3861cf55e596dedff9a957f9a2d1"
+  },
+  "nodeGroups": [],
+  "id": "ktHhufczJH96LYv6",
+  "tags": []
+}
